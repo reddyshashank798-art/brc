@@ -1,6 +1,6 @@
 # BRC: Bike Radio Channel
 
-![BRC crest](logo/brc-logo.svg)
+<img src="logo/brc-logo.svg" alt="BRC crest" width="110">
 
 A free Android app that lets a motorcycle group talk to each other with the phones they already have, without buying helmet intercoms.
 

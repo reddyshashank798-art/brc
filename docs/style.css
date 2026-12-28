@@ -27,6 +27,7 @@ button,input,textarea{font:inherit;color:inherit}button{cursor:pointer;border:0;
 #tags b,#tags em{position:absolute;left:calc(100% + 11px);font-style:normal;color:var(--c);text-shadow:0 0 10px #000,0 0 3px #000}#tagB b,#tagB em{left:auto;right:calc(100% + 11px)}#tags #tagC :is(b,em){left:50%;top:auto;transform:translateX(-50%)}#tags #tagC b{bottom:calc(100% + 25px)}#tags #tagC em{bottom:calc(100% + 7px)}
 @media(max-width:760px){#tags span :is(b,em),#tags #tagB :is(b,em){left:50%;right:auto;top:auto;transform:translateX(-50%)}#tags span b{bottom:calc(100% + 24px)}#tags span em{bottom:calc(100% + 6px)}#tags span:not(.talk,.lost) em{display:none}#tags span:not(.talk,.lost) b,#tags #tagC:not(.talk,.lost) b{bottom:calc(100% + 7px)}}#tags b{top:0;font-family:var(--wide);font-weight:400;font-size:13px}#tags em{top:20px;font-weight:600;color:var(--soft)}
 #tags .talk{--c:var(--sig)}#tags .lost{--c:#7d8a94}#tags.day span{--c:#070b0f}#tags.day :is(b,em){color:#070b0f;text-shadow:none}
+@media(max-width:760px){#tags.day :is(b,em){display:none}} /* on a phone the names would sit behind the download buttons */
 
 /* bar at the top */
 #nav{position:fixed;inset:0 0 auto;z-index:5;height:58px;display:flex;align-items:center;gap:20px;padding:0 max(18px,calc((100vw - 1240px)/2));background:#05080bb0;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);transition:background .35s,color .35s}
