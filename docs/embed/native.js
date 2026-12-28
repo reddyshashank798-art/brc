@@ -34,7 +34,7 @@
   window.SITE = { who, phase: who === 'maker' ? 'dusk' : 'day' };
   window.Native = {
     online: () => false,
-    crash: () => {}, tryCrash: () => {}, goOn: () => {}, ears: () => {}, cams: () => '[]', camsOn: () => {}, camGone: () => {}, camStill: () => {}, camShare: () => {}, camWipe: () => {}, fine: () => {}, help: () => {}, feels: () => true, version: () => '0.9',
+    crash: () => {}, tryCrash: () => {}, goOn: () => {}, ears: () => {}, cams: () => '[]', camsOn: () => {}, camGone: () => {}, camStill: () => {}, camShare: () => {}, camWipe: () => {}, fine: () => {}, help: () => {}, feels: () => true, version: () => '0.9.1',
     phone: () => JSON.stringify({ headset: 'Helmet headset', bat: me.bat, free: true }),
     state: () => JSON.stringify({
       active: true, id: who, host: who === 'sak' || who === 'maker', hostId: who === 'maker' ? who : 'sak', code: '4827', name: 'Sunday ride', start: Date.now() - 754000,

@@ -6,7 +6,7 @@ A free Android app that lets a motorcycle group talk to each other with the phon
 
 **[Open the website](https://reddyshashank798-art.github.io/brc/)** to try the app in your browser, change how it looks, and download it.
 
-## What works in version 0.9
+## What works in version 0.9.1
 
 - One open voice line for up to 8 riders, over mobile internet, or over one phone's hotspot where there is no signal
 - 26 one-tap road signs that every phone reads aloud, and private messages to one rider

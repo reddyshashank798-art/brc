@@ -83,7 +83,7 @@ with zipfile.ZipFile(site / 'brc-source.zip', 'w', zipfile.ZIP_DEFLATED) as z:
     names = z.namelist()
 assert not [n for n in names if 'keystore' in n], 'the signing key must stay private'
 assert b'firebasedatabase.app' not in zipfile.ZipFile(site / 'brc-source.zip').read('brc/brc-android/gradle.properties'), 'our online address must stay out'
-apk = root / 'BRC-0.9.apk'
+apk = root / 'BRC-0.9.1.apk'
 for old in site.glob('BRC-*.apk'):
     if old.name != apk.name: old.unlink()
 if apk.exists():
