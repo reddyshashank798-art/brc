@@ -1,0 +1,24 @@
+{
+  "rules": {
+    "config": { ".read": true },
+    "rides": {
+      "$ride": {
+        "host": {
+          ".read": "$ride.length === 32",
+          ".write": "$ride.length === 32",
+          ".validate": "newData.isString() && newData.val().length < 1000"
+        },
+        "in": {
+          "$rider": {
+            ".read": "$ride.length === 32",
+            ".write": "$ride.length === 32 && !newData.exists()",
+            "$note": {
+              ".write": "$ride.length === 32 && $rider.length < 17 && $note.length < 40",
+              ".validate": "newData.isString() && newData.val().length < 16000"
+            }
+          }
+        }
+      }
+    }
+  }
+}

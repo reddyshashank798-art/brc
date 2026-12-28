@@ -1,0 +1,7 @@
+build/
+.gradle/
+.kotlin/
+local.properties
+keystore.properties
+brc.keystore
+my-brc.js

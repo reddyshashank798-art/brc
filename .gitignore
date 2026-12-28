@@ -1,0 +1,11 @@
+.DS_Store
+build/
+.gradle/
+.kotlin/
+local.properties
+keystore.properties
+*.keystore
+*.jks
+my-brc.js
+*.aar
+__pycache__/

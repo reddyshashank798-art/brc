@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>BRC: Bike Radio Channel</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Talk to your riding group with the Android phones you already have. Free and open source.">
+<meta name="theme-color" content="#05080b">
+<link rel="icon" href="img/brc-logo.svg">
+<link rel="preload" href="fonts/michroma.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/overpass-latin-2.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the page</a>
+<canvas id="road" aria-hidden="true"></canvas>
+<div id="tags" aria-hidden="true"><span id="tagA"><b>Summs</b><em></em></span><span id="tagB"><b>Yash</b><em></em></span><span id="tagC"><b>Sak</b><em></em></span></div>
+
+<header id="nav">
+  <a class="brand" href="#top" aria-label="BRC, back to the top"><svg viewBox="80 60 352 396" aria-hidden="true"><use href="#crest"/></svg><b>BRC</b></a>
+  <nav aria-label="Page"><a href="#apart">The problem</a><a href="#cost">The cost</a><a href="#phones">The app</a><a href="#make">Make it yours</a><a href="#today">What works</a></nav>
+  <a class="btn small" href="#get">Get the app</a>
+  <i id="bar"></i>
+</header>
+
+<main id="main">
+
+<section id="top" class="scene hero">
+  <div class="words">
+    <h1>Talk to your riding group. Skip the intercom.</h1>
+    <p>BRC, the Bike Radio Channel, turns the Android phones you already have into one open voice line. It’s free and open source.</p>
+    <div class="acts"><a class="btn" href="#phones">Try it on this page</a><a class="btn line" href="#apart">See why riders need it</a></div>
+  </div>
+</section>
+
+<section id="apart" class="scene" aria-label="How groups lose each other">
+  <div class="step"><div class="words"><h2>Every group ride starts like this.</h2><p>Three friends, close enough to wave.</p></div></div>
+  <div class="step"><div class="words"><h2>Then a truck moves in.</h2><p>Or a light turns red. Ninety seconds at that light, and friends doing 60 km/h are 1.5 km ahead of you.</p></div></div>
+  <div class="step"><div class="words"><h2>Now nobody can tell anybody anything.</h2><p>You’re low on fuel. Sak missed the turn. Yash needs a break. Summs has a puncture. Each of you knows one thing. Nobody knows all four.</p></div></div>
+  <div class="hang"><div class="meter"><span>Gap to Sak</span><strong id="gap">7 m</strong></div></div>
+</section>
+
+<section id="shout" class="dark">
+  <div class="wrap">
+    <div class="head"><h2>Try shouting.</h2><p>Set your speed and how far away Sak is. The blue is wind inside your helmet. The bright line is your voice when it reaches Sak.</p></div>
+    <div class="lab">
+      <canvas id="wave" role="img" aria-label="Your voice compared with wind noise"></canvas>
+      <div class="dials">
+        <label for="spd"><span>Speed</span><output id="spdo">80 km/h</output><input id="spd" type="range" min="40" max="140" step="5" value="80"></label>
+        <label for="far"><span>Distance to Sak</span><output id="faro">10 m</output><input id="far" type="range" min="2" max="60" step="1" value="10"></label>
+      </div>
+      <div class="levels">
+        <div><span>Wind in your helmet</span><i><b id="wbar"></b></i><strong id="wdb"></strong></div>
+        <div><span id="vname">Your shout, at Sak</span><i class="v"><b id="vbar"></b></i><strong id="vdb"></strong></div>
+      </div>
+      <p id="verdict" aria-live="polite"></p>
+      <div class="acts"><button class="btn" id="hear"><span class="i">play_arrow</span><span>Hear it</span></button><button class="btn line" id="mine"><span class="i">mic</span><span>Use my own voice</span></button><button class="btn line" id="brcon" aria-pressed="false">Now talk through BRC</button></div>
+      <p id="micnote" aria-live="polite"></p>
+    </div>
+    <div class="pair">
+      <div><h3>Hand signals need eyes</h3><p>At 60 km/h you cover 33 metres in the two seconds you spend checking your mirror. That’s when the signal happens.</p></div>
+      <div><h3>Phone calls need a stop</h3><p>Someone has to pull over, take off gloves and helmet, and call each rider. The others don’t hear it ring.</p></div>
+    </div>
+    <p class="src">Rough guide. Wind: about 90 dB(A) at 60 km/h rising to 110 dB(A) at 160 km/h, from a <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC539364/">review of helmet noise studies</a>. Shout: 88 dB at 30 cm, losing 6 dB each time the distance doubles, from <a href="https://www.engineeringtoolbox.com/voice-level-d_938.html">The Engineering ToolBox</a>.</p>
+  </div>
+</section>
+
+<section id="cost" class="dark lift">
+  <div class="wrap">
+    <div class="head"><h2>The usual fix costs <span id="unit">₹38,999</span>. For one rider.</h2><p>Helmet intercoms work well. But one is no use alone: every rider in the group has to buy one, so the bill stacks up.</p></div>
+    <div class="till">
+      <div class="pick">
+        <fieldset id="models"><legend>Which intercom?</legend></fieldset>
+        <div class="count" role="group" aria-label="Riders in your group"><span>Riders in your group</span><div><button id="less" aria-label="One rider fewer"><span class="i">remove</span></button><output id="riders" aria-live="polite">3</output><button id="more" aria-label="One rider more"><span class="i">add</span></button></div></div>
+      </div>
+      <figure class="tower" id="bill1"><svg viewBox="0 0 420 430" aria-hidden="true"></svg><figcaption><span>Helmet intercoms</span><strong class="sum"></strong></figcaption></figure>
+      <figure class="tower free" id="bill2"><svg viewBox="0 0 420 430" aria-hidden="true"></svg><figcaption><span>BRC</span><strong class="sum"></strong></figcaption></figure>
+    </div>
+    <p id="saved" aria-live="polite"></p>
+    <p class="src">Shop prices for one unit, checked 27 December 2026: <a href="https://thebluarmor.com/products/c20">BluArmor C20</a>, <a href="https://motocentral.in/products/sena-50s-motorcycle-bluetooth-intercom-communication-system-with-sound-by-harmon-kardon">Sena 50S</a>, <a href="https://motocentral.in/products/cardo-packtalk-edge">Cardo Packtalk Edge</a>. Twin packs can cost less. BRC isn’t connected with these companies.</p>
+  </div>
+</section>
+
+<section id="answer" class="scene tall">
+  <div class="words"><h2>Now switch on BRC.</h2><p>A radio wave doesn’t care about the dark or the wind. While your phones can reach each other, everyone is on one open line.</p></div>
+</section>
+
+<section id="inside" class="dark">
+  <div class="wrap duo">
+    <div>
+      <div class="head"><h2>You already own the radio.</h2><p>These are the parts an intercom is made of. They’re all in your pocket. Tap one to find it, or drag the phone around.</p></div>
+      <div class="parts" role="group" aria-label="Parts of your phone"></div>
+    </div>
+    <div class="xray"><div class="stack" aria-hidden="true"></div></div>
+  </div>
+</section>
+
+<section id="phones" class="dark lift">
+  <div class="wrap">
+    <div class="head"><h2>Three phones, one open line.</h2><p>This is BRC’s real app, running three times on this page. Tap a sign on any phone and watch the other two answer.</p></div>
+    <div class="moves" role="group" aria-label="Make something happen"></div>
+    <p id="now" aria-live="polite">Tap a sign on a phone, or start with one of these.</p>
+    <div class="stage">
+      <svg id="beams" aria-hidden="true"></svg>
+      <div class="trio">
+        <figure class="phone" data-who="yash"><div class="shell"></div><figcaption></figcaption></figure>
+        <figure class="phone main" data-who="sak"><div class="shell"></div><figcaption></figcaption></figure>
+        <figure class="phone" data-who="summs"><div class="shell"></div><figcaption></figcaption></figure>
+      </div>
+    </div>
+    <dl class="facts">
+      <div><dt>8</dt><dd>riders on one line</dd></div>
+      <div><dt>10 s</dt><dd>or so to reconnect by itself after losing signal</dd></div>
+      <div><dt>0</dt><dd>of 33 messages lost in a five-minute test ride</dd></div>
+      <div><dt>₹0</dt><dd>to talk, with no account and no adverts</dd></div>
+    </dl>
+    <p class="src">The riders here are acted out, and speech uses your browser’s own voice. Times were measured on virtual phones on 26 December 2026, not yet on the road.</p>
+  </div>
+</section>
+
+<section id="map" class="dark">
+  <div class="wrap duo">
+    <div>
+      <div class="head"><h2>See where everyone is.</h2><p>A live map shows who is ahead, who is behind, and by how much. It even gets hairpins right, because BRC remembers the way each of you came.</p></div>
+      <ul class="points">
+        <li><span class="i">flag</span><b>Meet here</b><small>Press and hold the map, and the whole group gets the same meeting point.</small></li>
+        <li><span class="i">speed_camera</span><b>Remembers speed cameras</b><small>One rider taps Speed camera once. Next time, BRC warns everyone in that ride about 25 seconds before it, only on that road and in that direction.</small></li>
+        <li><span class="i">sos</span><b>Mayday with a place</b><small>Your group sees where you are, and one tap shows them the way.</small></li>
+        <li><span class="i">sports_motorsports</span><b>A fall gets noticed</b><small>After a hard fall BRC asks “Are you OK?” Nobody answers for 30 seconds? Then your group gets a mayday with your place. It can miss a crash, so never rely on it alone.</small></li>
+        <li><span class="i">lock</span><b>Only your group, only during a ride</b><small>Locations go straight from phone to phone. Switch yours off any time.</small></li>
+      </ul>
+    </div>
+    <figure class="mapshot">
+      <div class="phone"><div class="shell"><div class="glass"><img src="img/map-night.jpg" alt="BRC’s night map: Sak on Nandi Hill Road, Yash 370 m ahead, Summs 440 m behind" width="648" height="1237" loading="lazy"><img src="img/map-day.jpg" alt="The same map in daylight" width="648" height="1237" loading="lazy" id="dayimg"><i id="split"></i></div></div></div>
+      <label for="light"><span>Night</span><input id="light" type="range" min="0" max="100" value="50" aria-label="Slide between the night map and the day map"><span>Day</span></label>
+      <figcaption class="src">Taken in the app, with sample riders on Nandi Hill Road near Bengaluru. Map © OpenStreetMap contributors, OpenMapTiles and OpenFreeMap: free, with no account.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section id="signs" class="dark lift">
+  <div class="wrap">
+    <div class="head"><h2>26 things you never have to shout.</h2><p>One tap sends a road sign to every rider, and their phone reads it aloud. Tap one to hear it.</p></div>
+    <div class="wall"></div>
+    <p id="spoken" aria-live="polite"><span class="i">volume_up</span><span>“Fuel break. Stopping at the next pump.”</span></p>
+  </div>
+</section>
+
+<section id="make" class="sig">
+  <div class="wrap">
+    <div class="head"><h2>It’s open source. So change it, right here.</h2><p>Pick a colour and this whole website changes with the app. Add your own sign, or edit the code. Then save the code as my-brc.js in the project and build it: that’s your own BRC.</p></div>
+    <div class="bench">
+      <div class="tools">
+        <fieldset id="tint"><legend>Main colour</legend></fieldset>
+        <fieldset id="sky"><legend>Sky</legend></fieldset>
+        <div class="own"><label for="ownt">Your own sign</label><input id="ownt" maxlength="22" autocomplete="off" placeholder="Temple stop"><div id="owni" role="group" aria-label="Picture for your sign"></div><button class="btn dark" id="ownb">Put it on the phone</button></div>
+        <label class="switch" for="glove"><input type="checkbox" id="glove"><i></i><span>Big buttons for gloves</span></label>
+      </div>
+      <figure class="phone" data-who="maker"><div class="shell"></div></figure>
+      <div class="editor">
+        <div class="top"><b>my-brc.js</b><span id="ok" aria-live="polite">Saved to the phone</span></div>
+        <div class="pad"><pre id="ink" aria-hidden="true"></pre><textarea id="code" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="App code you can edit"></textarea></div>
+        <div class="end"><button id="copy"><span class="i">content_copy</span>Copy code</button><button id="reset"><span class="i">restart_alt</span>Start again</button></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="source" class="dark">
+  <div class="wrap">
+    <div class="head"><h2>Nothing hidden. Read every line.</h2><p>BRC uses the MIT licence. Use it, change it, share your version, even sell it. Just keep the licence note with it.</p></div>
+    <div class="reader"><div class="files" role="group" aria-label="Files"></div><div class="file"><div class="top"><b id="fname"></b><button id="fcopy"><span class="i">content_copy</span><span>Copy</span></button></div><pre id="ftext" tabindex="0"></pre></div></div>
+  </div>
+</section>
+
+<section id="today" class="ice">
+  <div class="wrap">
+    <div class="head"><h2>What works today, and what doesn’t yet.</h2><p>BRC is at version 0.9. It’s a test version, so here is the honest picture.</p></div>
+    <table class="vs">
+      <thead><tr><td></td><th scope="col">BRC 0.9</th><th scope="col">Helmet intercom</th><th scope="col">Phone call</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Price for each rider</th><td data-l="BRC 0.9">₹0</td><td data-l="Helmet intercom">₹9,999 to ₹39,599 for the three above</td><td data-l="Phone call">Your call plan</td></tr>
+        <tr><th scope="row">What you need</th><td data-l="BRC 0.9">Android phone and any headset it works with</td><td data-l="Helmet intercom">A unit on every helmet</td><td data-l="Phone call">Any phone and headset</td></tr>
+        <tr><th scope="row">How far apart</th><td data-l="BRC 0.9">Anywhere with mobile internet. Without signal, within reach of one phone’s hotspot</td><td data-l="Helmet intercom">Up to 1.6 km claimed for the Packtalk Edge</td><td data-l="Phone call">Anywhere with signal</td></tr>
+        <tr><th scope="row">After signal drops</th><td data-l="BRC 0.9">Reconnects by itself and delivers what you missed</td><td data-l="Helmet intercom">Mesh models reconnect by themselves</td><td data-l="Phone call">Someone calls again</td></tr>
+        <tr><th scope="row">Change how it works</th><td data-l="BRC 0.9">Yes, all of it</td><td data-l="Helmet intercom">No</td><td data-l="Phone call">No</td></tr>
+      </tbody>
+    </table>
+    <ol class="stones">
+      <li><b>Working now</b><p>Group voice over mobile internet or a hotspot, 26 signs, a live map with everyone’s distance, meeting points, mayday with your location, a crash check that asks if you’re OK, voice commands, saved speed cameras, a mode for someone who follows in a car, and a ride that keeps going with the screen off.</p></li>
+      <li><b>Next</b><p>Road tests. Everything above passed on test phones inside a computer, but not yet on real bikes. Some mobile networks may block a direct line between two phones. If that happens, BRC tells you, and a hotspot still works.</p></li>
+      <li><b>Later</b><p>A finished version that anyone can download, once the road tests go well.</p></li>
+    </ol>
+    <p class="src">Range of the Packtalk Edge from <a href="https://www.autocarindia.com/bike-reviews/cardo-packtalk-edge-bluetooth-communication-device-review-426603">Autocar India’s review</a>. A good intercom has its own radio and handles rain. If you own one, keep it: BRC can use it as the headset.</p>
+  </div>
+</section>
+
+<section id="ask" class="dark">
+  <div class="wrap split">
+    <h2>Questions riders ask</h2>
+    <div>
+      <details open><summary>Do I really need nothing else?</summary><p>You need a way to hear your phone inside the helmet. Any Bluetooth helmet headset that plays calls or music will do. Your phone needs Android 8 or newer.</p></details>
+      <details><summary>Does it need internet?</summary><p>Only when you ride far apart. Then your voice goes over mobile internet. Close together, share one rider’s hotspot and BRC works without any signal. It uses both by itself. The map needs a little internet for new places, and remembers the ones you’ve seen.</p></details>
+      <details><summary>Who can listen in?</summary><p>Only riders in your ride. They need its code, and once the ride has started, the rider who made it says yes or no. Voice goes straight from phone to phone and is encrypted. To find each other over the internet, phones leave each other short notes online. The notes are scrambled with your ride code, so the online service can’t read them. There are no accounts. Your location goes only to your group, only during a ride, and you can switch it off.</p></details>
+      <details><summary>How does BRC know that I fell?</summary><p>It looks for four things together: you were riding, there was a hard knock, you stopped right after it, and the phone suddenly lies differently. Potholes and speed breakers alone don’t count. Then it asks you first, and if you ride on, it stops by itself. We tried it on thousands of made-up rides in a computer, not on real crashes, so it may miss one or ask when nothing happened. You can switch it off.</p></details>
+      <details><summary>What can I say to it?</summary><p>Say “Hey buddy”, then a sign: “low on fuel”, “go slow”, “turn left”. You can also say “mute me”, “cancel message” or “I need help”. The app has the full list. Your phone does the listening by itself, and no sound is stored or sent anywhere for it. It works in a ride once another rider is connected. We tried it with 12 computer voices, 8 of them Indian. It got about 8 in 10 commands right in quiet, and 6 in 10 with wind and engine noise. Nobody has tried it on a moving bike yet.</p></details>
+      <details><summary>Where do the speed cameras come from?</summary><p>Only from your own group. BRC has no list of cameras. When someone taps Speed camera or Cops, or says it, the place goes to every phone in that ride and stays there. Cops disappear after 2 hours. Nothing is stored online. We tried it on 2,000 made-up rides, on real and drawn roads, with a wandering GPS. When BRC knew the road, it warned every time. On tight hairpins it also warned about 1 in 15 riders going the other way. Some countries don’t allow camera warnings, so check your local rules.</p></details>
+      <details><summary>Can someone in a car join us?</summary><p>Yes. They pick Car instead of a bike, and connect the phone to the car by Bluetooth or Android Auto. For the car, the ride is then a phone call. It uses the car’s own microphone, speakers, mute and hang-up buttons. If a real call comes in, the ride waits and comes back by itself. The full BRC screen stays on the phone, because Google only allows that on the car’s display for apps from its Play Store. We tried it on virtual phones, not in a real car yet.</p></details>
+      <details><summary>Is there an iPhone version?</summary><p>Not yet. The code is open, so anyone can start one.</p></details>
+      <details><summary>Am I allowed to use a headset while riding?</summary><p>In India it depends on where you are, and the police in some cities have fined riders for it. Check your local rules. Set everything up before you ride, and never handle the phone while moving.</p></details>
+      <details><summary>Can I rely on it in an emergency?</summary><p>No. This is a test version. Mayday alerts your group, but always call 112 yourself.</p></details>
+    </div>
+  </div>
+</section>
+
+<section id="get" class="scene tall">
+  <div class="words">
+    <h2>Get your group on the line.</h2>
+    <p>Free, 35 MB, for Android 8 and newer. Version 0.9 works over mobile internet, or on one phone’s hotspot where there is no signal. Everyone needs the same version.</p>
+    <div class="acts"><a class="btn" id="dl" href="BRC-0.9.apk" download><span class="i">download</span>Download BRC</a><a class="btn line" id="dlsrc" href="brc-source.zip" download>Download the code</a></div>
+    <p id="dlnote" hidden></p>
+    <ol class="how"><li><b>Install it on each phone.</b> Android warns that it isn’t from the Play Store. Allow it.</li><li><b>Start a ride.</b> Send the ride code to your friends, for example on WhatsApp.</li><li><b>They type the code.</b> You’re all on the line. No signal? Share one rider’s hotspot first.</li></ol>
+  </div>
+</section>
+</main>
+
+<footer class="dark"><div class="wrap"><svg viewBox="80 60 352 396" aria-hidden="true"><use href="#crest"/></svg><p><b>BRC: Bike Radio Channel</b><br>Free and open source, under the MIT licence.</p><nav aria-label="Footer"><a href="#source">Source code</a><a href="#today">What works</a><a href="#ask">Questions</a><a href="#top">Back to the top</a></nav></div></footer>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><g id="crest">
+<path fill="currentColor" fill-rule="evenodd" d="M256 76L416 112V262C416 344 346 404 256 440C166 404 96 344 96 262V112ZM256 98L396 129V262C396 332 334 384 256 417C178 384 116 332 116 262V129Z"/><path fill="var(--sig)" d="M132.500 255H379.500V263H132.500Z"/><path fill="currentColor" fill-rule="evenodd" d="M242 286H270L300 374L256 397L212 374ZM253 302H259L260 324H252ZM251 340H261L262 368H250Z"/>
+<g transform="translate(132.500 163) scale(.65)"><path fill="none" stroke="currentColor" stroke-width="20" stroke-miterlimit="8" d="M10 10H82A18 18 0 0 1 100 28V34A16 16 0 0 1 84 50A17 17 0 0 1 101 67V72A18 18 0 0 1 83 90H10V0M10 50H86M147 100V10H219A18 18 0 0 1 237 28V42A18 18 0 0 1 219 60H147M380 10H304A20 20 0 0 0 284 30V70A20 20 0 0 0 304 90H380"/><path fill="currentColor" d="M185.700 66.900L217.200 100H244.800L200.300 53.100Z"/></g></g></defs></svg>
+
+<script>addEventListener("error", e => { if (e.target.tagName !== "SCRIPT") return; try { if (sessionStorage.brcAgain) return; sessionStorage.brcAgain = 1; location.reload() } catch {} }, true); addEventListener("load", () => { try { delete sessionStorage.brcAgain } catch {} })</script>
+<script src="road.js"></script>
+<script src="app/signs.js"></script>
+<script src="phones.js"></script>
+<script src="site.js"></script>
+</body>
+</html>

@@ -1,0 +1,134 @@
+▁HE Y ▁BU D D Y ▁LO W ▁ON ▁F U EL @fuel.0
+▁LI S T EN ▁BU D D Y ▁LO W ▁ON ▁F U EL @fuel.1
+▁HE Y ▁BU D D Y ▁I ▁NEED ▁F U EL @fuel.2
+▁LI S T EN ▁BU D D Y ▁I ▁NEED ▁F U EL @fuel.3
+▁HE Y ▁BU D D Y ▁F U EL ▁B RE A K @fuel.4
+▁LI S T EN ▁BU D D Y ▁F U EL ▁B RE A K @fuel.5
+▁HE Y ▁BU D D Y ▁F U EL ▁ST O P @fuel.6
+▁LI S T EN ▁BU D D Y ▁F U EL ▁ST O P @fuel.7
+▁HE Y ▁BU D D Y ▁P ET RO L ▁P UM P @fuel.8
+▁LI S T EN ▁BU D D Y ▁P ET RO L ▁P UM P @fuel.9
+▁HE Y ▁BU D D Y ▁P ET RO L ▁B RE A K @fuel.10
+▁LI S T EN ▁BU D D Y ▁P ET RO L ▁B RE A K @fuel.11
+▁HE Y ▁BU D D Y ▁F U EL ▁IS ▁LO W @fuel.12
+▁LI S T EN ▁BU D D Y ▁F U EL ▁IS ▁LO W @fuel.13
+▁HE Y ▁BU D D Y ▁P ET RO L ▁IS ▁LO W @fuel.14
+▁LI S T EN ▁BU D D Y ▁P ET RO L ▁IS ▁LO W @fuel.15
+▁HE Y ▁BU D D Y ▁F IVE ▁MIN U TE ▁B RE A K @five.0
+▁LI S T EN ▁BU D D Y ▁F IVE ▁MIN U TE ▁B RE A K @five.1
+▁HE Y ▁BU D D Y ▁S H OR T ▁B RE A K @five.2
+▁LI S T EN ▁BU D D Y ▁S H OR T ▁B RE A K @five.3
+▁HE Y ▁BU D D Y ▁TO IL ET ▁B RE A K @wash.0
+▁LI S T EN ▁BU D D Y ▁TO IL ET ▁B RE A K @wash.1
+▁HE Y ▁BU D D Y ▁WAS H RO OM ▁B RE A K @wash.2
+▁LI S T EN ▁BU D D Y ▁WAS H RO OM ▁B RE A K @wash.3
+▁HE Y ▁BU D D Y ▁F O O D ▁B RE A K @food.0
+▁LI S T EN ▁BU D D Y ▁F O O D ▁B RE A K @food.1
+▁HE Y ▁BU D D Y ▁ LU N CH ▁B RE A K @food.2
+▁LI S T EN ▁BU D D Y ▁ LU N CH ▁B RE A K @food.3
+▁HE Y ▁BU D D Y ▁F O O D ▁ST O P @food.4
+▁LI S T EN ▁BU D D Y ▁F O O D ▁ST O P @food.5
+▁HE Y ▁BU D D Y ▁TEA ▁B RE A K @chai.0
+▁LI S T EN ▁BU D D Y ▁TEA ▁B RE A K @chai.1
+▁HE Y ▁BU D D Y ▁CHA I ▁ST O P @chai.2
+▁LI S T EN ▁BU D D Y ▁CHA I ▁ST O P @chai.3
+▁HE Y ▁BU D D Y ▁CHA I ▁B RE A K @chai.4
+▁LI S T EN ▁BU D D Y ▁CHA I ▁B RE A K @chai.5
+▁HE Y ▁BU D D Y ▁TEA ▁ST O P @chai.6
+▁LI S T EN ▁BU D D Y ▁TEA ▁ST O P @chai.7
+▁HE Y ▁BU D D Y ▁WA TER ▁B RE A K @water.0
+▁LI S T EN ▁BU D D Y ▁WA TER ▁B RE A K @water.1
+▁HE Y ▁BU D D Y ▁DR IN K ▁WA TER @water.2
+▁LI S T EN ▁BU D D Y ▁DR IN K ▁WA TER @water.3
+▁HE Y ▁BU D D Y ▁PH O T O ▁ST O P @photo.0
+▁LI S T EN ▁BU D D Y ▁PH O T O ▁ST O P @photo.1
+▁HE Y ▁BU D D Y ▁TAKE ▁A ▁PH O T O @photo.2
+▁LI S T EN ▁BU D D Y ▁TAKE ▁A ▁PH O T O @photo.3
+▁HE Y ▁BU D D Y ▁PH O T O ▁B RE A K @photo.4
+▁LI S T EN ▁BU D D Y ▁PH O T O ▁B RE A K @photo.5
+▁HE Y ▁BU D D Y ▁T I RE ▁C HE CK @tyre.0
+▁LI S T EN ▁BU D D Y ▁T I RE ▁C HE CK @tyre.1
+▁HE Y ▁BU D D Y ▁C HE CK ▁THE ▁T IR ES @tyre.2
+▁LI S T EN ▁BU D D Y ▁C HE CK ▁THE ▁T IR ES @tyre.3
+▁HE Y ▁BU D D Y ▁S LO W ▁DOWN @slow.0
+▁LI S T EN ▁BU D D Y ▁S LO W ▁DOWN @slow.1
+▁HE Y ▁BU D D Y ▁GO ▁S LO W @slow.2
+▁LI S T EN ▁BU D D Y ▁GO ▁S LO W @slow.3
+▁HE Y ▁BU D D Y ▁BA D ▁RO AD @hole.0
+▁LI S T EN ▁BU D D Y ▁BA D ▁RO AD @hole.1
+▁HE Y ▁BU D D Y ▁PO T HO LES @hole.2
+▁LI S T EN ▁BU D D Y ▁PO T HO LES @hole.3
+▁HE Y ▁BU D D Y ▁AN IM AL ▁ON ▁THE ▁RO AD @cow.0
+▁LI S T EN ▁BU D D Y ▁AN IM AL ▁ON ▁THE ▁RO AD @cow.1
+▁HE Y ▁BU D D Y ▁AN IM AL S ▁A HE AD @cow.2
+▁LI S T EN ▁BU D D Y ▁AN IM AL S ▁A HE AD @cow.3
+▁HE Y ▁BU D D Y ▁TRA FF IC ▁A HE AD @jam.0
+▁LI S T EN ▁BU D D Y ▁TRA FF IC ▁A HE AD @jam.1
+▁HE Y ▁BU D D Y ▁TRA FF IC ▁JA M @jam.2
+▁LI S T EN ▁BU D D Y ▁TRA FF IC ▁JA M @jam.3
+▁HE Y ▁BU D D Y ▁RA IN ▁A HE AD @rain.0
+▁LI S T EN ▁BU D D Y ▁RA IN ▁A HE AD @rain.1
+▁HE Y ▁BU D D Y ▁IT ▁IS ▁RA IN ING @rain.2
+▁LI S T EN ▁BU D D Y ▁IT ▁IS ▁RA IN ING @rain.3
+▁HE Y ▁BU D D Y ▁S LI P PER Y ▁RO AD @slip.0
+▁LI S T EN ▁BU D D Y ▁S LI P PER Y ▁RO AD @slip.1
+▁HE Y ▁BU D D Y ▁RO AD ▁IS ▁S LI P PER Y @slip.2
+▁LI S T EN ▁BU D D Y ▁RO AD ▁IS ▁S LI P PER Y @slip.3
+▁HE Y ▁BU D D Y ▁SP E ED ▁CAME RA @cam.0
+▁LI S T EN ▁BU D D Y ▁SP E ED ▁CAME RA @cam.1
+▁HE Y ▁BU D D Y ▁CAME RA ▁A HE AD @cam.2
+▁LI S T EN ▁BU D D Y ▁CAME RA ▁A HE AD @cam.3
+▁HE Y ▁BU D D Y ▁PO LI CE ▁A HE AD @cop.0
+▁LI S T EN ▁BU D D Y ▁PO LI CE ▁A HE AD @cop.1
+▁HE Y ▁BU D D Y ▁CO P S ▁A HE AD @cop.2
+▁LI S T EN ▁BU D D Y ▁CO P S ▁A HE AD @cop.3
+▁HE Y ▁BU D D Y ▁RO LL ▁CALL @roll.0
+▁LI S T EN ▁BU D D Y ▁RO LL ▁CALL @roll.1
+▁HE Y ▁BU D D Y ▁IS ▁EVERY ONE ▁OKAY @roll.2
+▁LI S T EN ▁BU D D Y ▁IS ▁EVERY ONE ▁OKAY @roll.3
+▁HE Y ▁BU D D Y ▁WA IT ▁FOR ▁ME @wait.0
+▁LI S T EN ▁BU D D Y ▁WA IT ▁FOR ▁ME @wait.1
+▁HE Y ▁BU D D Y ▁P LE AS E ▁WA IT @wait.2
+▁LI S T EN ▁BU D D Y ▁P LE AS E ▁WA IT @wait.3
+▁HE Y ▁BU D D Y ▁RE G RO U P @regroup.0
+▁LI S T EN ▁BU D D Y ▁RE G RO U P @regroup.1
+▁HE Y ▁BU D D Y ▁COME ▁TOGETHER @regroup.2
+▁LI S T EN ▁BU D D Y ▁COME ▁TOGETHER @regroup.3
+▁HE Y ▁BU D D Y ▁TURN ▁LEFT @left.0
+▁LI S T EN ▁BU D D Y ▁TURN ▁LEFT @left.1
+▁HE Y ▁BU D D Y ▁TURN ▁RIGHT @right.0
+▁LI S T EN ▁BU D D Y ▁TURN ▁RIGHT @right.1
+▁HE Y ▁BU D D Y ▁W RO NG ▁WAY @uturn.0
+▁LI S T EN ▁BU D D Y ▁W RO NG ▁WAY @uturn.1
+▁HE Y ▁BU D D Y ▁TURN ▁BACK @uturn.2
+▁LI S T EN ▁BU D D Y ▁TURN ▁BACK @uturn.3
+▁HE Y ▁BU D D Y ▁P UN C T URE @flat.0
+▁LI S T EN ▁BU D D Y ▁P UN C T URE @flat.1
+▁HE Y ▁BU D D Y ▁F LA T ▁T I RE @flat.2
+▁LI S T EN ▁BU D D Y ▁F LA T ▁T I RE @flat.3
+▁HE Y ▁BU D D Y ▁BI KE ▁PROBLEM @bike.0
+▁LI S T EN ▁BU D D Y ▁BI KE ▁PROBLEM @bike.1
+▁HE Y ▁BU D D Y ▁B RE A K D OW N @bike.2
+▁LI S T EN ▁BU D D Y ▁B RE A K D OW N @bike.3
+▁HE Y ▁BU D D Y ▁FEEL ING ▁UN W E LL @ill.0
+▁LI S T EN ▁BU D D Y ▁FEEL ING ▁UN W E LL @ill.1
+▁HE Y ▁BU D D Y ▁FEEL ING ▁S IC K @ill.2
+▁LI S T EN ▁BU D D Y ▁FEEL ING ▁S IC K @ill.3
+▁HE Y ▁BU D D Y ▁MU TE ▁ME @mute.0
+▁LI S T EN ▁BU D D Y ▁MU TE ▁ME @mute.1
+▁HE Y ▁BU D D Y ▁UN M U TE ▁ME @unmute.0
+▁LI S T EN ▁BU D D Y ▁UN M U TE ▁ME @unmute.1
+▁HE Y ▁BU D D Y ▁I ▁NEED ▁HELP @help.0
+▁LI S T EN ▁BU D D Y ▁I ▁NEED ▁HELP @help.1
+▁HE Y ▁BU D D Y ▁MA Y DAY ▁MA Y DAY @help.2
+▁LI S T EN ▁BU D D Y ▁MA Y DAY ▁MA Y DAY @help.3
+▁HE Y ▁BU D D Y ▁MA Y DAY @help.4
+▁LI S T EN ▁BU D D Y ▁MA Y DAY @help.5
+▁HE Y ▁BU D D Y ▁HELP ▁ME @help.6
+▁LI S T EN ▁BU D D Y ▁HELP ▁ME @help.7
+▁HE Y ▁BU D D Y ▁GET ▁HELP @help.8
+▁LI S T EN ▁BU D D Y ▁GET ▁HELP @help.9
+▁HE Y ▁BU D D Y ▁CAN CE L ▁THAT @cancel.0
+▁LI S T EN ▁BU D D Y ▁CAN CE L ▁THAT @cancel.1
+▁HE Y ▁BU D D Y ▁CAN CE L ▁ME S S AGE @cancel.2
+▁LI S T EN ▁BU D D Y ▁CAN CE L ▁ME S S AGE @cancel.3

@@ -1,0 +1,7 @@
+/* website only: the phone's frame is drawn by the page, so the app fills the whole window */
+html,body{overscroll-behavior:auto}
+#desk{padding:0!important;display:block!important}
+#phone{width:100%!important;height:100%!important;border:0!important;border-radius:0!important;box-shadow:none!important}
+.zz *,.zz *::before,.zz *::after{animation-play-state:paused!important}
+/* the map needs the internet, which a page like this may not use, so the phones here stay on the road view */
+#vt,[data-a^="see:"]{display:none!important}.two:has([data-a^="see:"]){grid-template-columns:1fr}

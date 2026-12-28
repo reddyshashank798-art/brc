@@ -1,0 +1,1 @@
+<resources><style name="Brc" parent="@android:style/Theme.Material.NoActionBar"><item name="android:windowBackground">@color/tar</item><item name="android:statusBarColor">@color/tar</item><item name="android:navigationBarColor">@color/tar</item></style><color name="tar">#05080b</color></resources>

@@ -1,0 +1,20 @@
+.real #desk>#demo{display:none!important}
+/* the real map */
+#gl{position:absolute;inset:0;background:var(--g1);font-family:inherit}#gl>p{padding:90px 24px;text-align:center}
+.real .tower{display:none}.real .wide .tower{display:block;width:auto;max-width:230px}.real .tower em{color:#e8f0f5}
+#osm{position:absolute;left:0;bottom:0;margin:0;padding:3px 8px 1px;background:#05080bc4;color:#dfe5e8;font-size:11px;font-weight:500;line-height:1.25;pointer-events:none;z-index:4}
+.real [data-v=ride]:not(.wide) #scene.map #vt{top:76px!important;bottom:auto!important;left:12px;right:auto}
+#mno{position:absolute;left:12px;right:12px;bottom:40px;display:flex;pointer-events:none;z-index:5}.real .wide #mno{bottom:78px}.real .wide .sheet .quick{display:grid}
+#mno span,#mno button{pointer-events:auto;background:var(--ink);padding:8px 12px 5px;font-size:14px;font-weight:600;line-height:1.25}#mno button{color:var(--yel);margin-left:-8px;min-height:44px;padding-left:4px}#mno span{display:flex;align-items:center}
+.pin2{z-index:1}.pin2 button{position:relative;display:block;width:48px;height:48px;padding:8px}.pin2 .av{box-shadow:0 0 0 3px var(--c),0 2px 7px #0009;background:#fff;color:#121416}
+.pin2 b{position:absolute;left:50%;top:44px;transform:translateX(-50%);background:var(--ink);color:#e8f0f5;padding:4px 8px 2px;font-size:13px;font-weight:700;line-height:1.15;white-space:nowrap;text-align:center}.pin2 small{display:block;font-size:12.500px;font-weight:600;color:var(--yel)}.pin2 small:empty{display:none}
+.pin2 u{position:absolute;left:50%;top:50%;width:0;height:0}.pin2 u::before{content:"";position:absolute;left:-8px;top:-35px;border:8px solid transparent;border-bottom:13px solid #070b0f;filter:drop-shadow(0 0 1px #fff)}
+.pin2.mine{z-index:3;pointer-events:none}.dot2{display:block;width:22px;height:22px;border-radius:50%;background:#2b7de9;box-shadow:0 0 0 3px #fff,0 0 0 10px #2b7de93d,0 2px 7px #0008}.mine u::before{border-bottom-color:#2b7de9;top:-31px}
+.pin2.old{opacity:.62;z-index:0}.pin2.help{z-index:4}.pin2.help .av{background:var(--red);color:#fff;box-shadow:0 0 0 3px #fff}.flag2{z-index:2}.flag2 .sign{font-size:38px;margin:-3px}
+.may [hidden]{display:none}
+.real .tst2{width:auto;min-height:44px;padding:0 14px;font-size:14px;flex:none}
+#jc{text-transform:uppercase}#jc::placeholder{font-family:Overpass}
+.long .stone strong{font-size:16.5px;margin-top:32px}
+/* BRC is listening for a command */
+#ear{position:absolute;left:12px;right:12px;top:112px;z-index:6;pointer-events:none}#ear>div{--k:14px;position:relative;isolation:isolate;clip-path:var(--cut);background:var(--yel);padding:14px 16px 11px;display:grid;grid-template-columns:auto 1fr;column-gap:12px;align-items:center;animation:dn .18s ease-out}#ear>div::after{--k:13.2px;content:"";position:absolute;inset:1.5px;z-index:-1;background:#0a141c;clip-path:var(--cut)}#ear .i{grid-row:span 2;font-size:30px;color:var(--yel);animation:hear 1s ease-in-out infinite alternate}@keyframes hear{from{opacity:.45}}#ear b{font:400 16px/1.4 var(--wide)}#ear span:not(.i){font-size:14px;color:var(--dim)}
+.saylist{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}.saylist .row{min-height:50px;gap:10px;border-top:1px solid var(--p2)}.saylist .sign{font-size:27px}.saylist .i{font-size:24px;color:var(--ice)}.saylist .sign .i{font-size:.62em;color:inherit}.saylist b::first-letter{text-transform:uppercase}

@@ -1,0 +1,14 @@
+▁HE Y ▁BU D D Y ▁I ▁NEED ▁HELP @help.0
+▁LI S T EN ▁BU D D Y ▁I ▁NEED ▁HELP @help.1
+▁HE Y ▁BU D D Y ▁MA Y DAY ▁MA Y DAY @help.2
+▁LI S T EN ▁BU D D Y ▁MA Y DAY ▁MA Y DAY @help.3
+▁HE Y ▁BU D D Y ▁MA Y DAY @help.4
+▁LI S T EN ▁BU D D Y ▁MA Y DAY @help.5
+▁HE Y ▁BU D D Y ▁HELP ▁ME @help.6
+▁LI S T EN ▁BU D D Y ▁HELP ▁ME @help.7
+▁HE Y ▁BU D D Y ▁GET ▁HELP @help.8
+▁LI S T EN ▁BU D D Y ▁GET ▁HELP @help.9
+▁HE Y ▁BU D D Y ▁I ▁A M ▁FI NE #0.25 @fine.0
+▁LI S T EN ▁BU D D Y ▁I ▁A M ▁FI NE #0.25 @fine.1
+▁HE Y ▁BU D D Y ▁I ▁A M ▁OKAY #0.25 @fine.2
+▁LI S T EN ▁BU D D Y ▁I ▁A M ▁OKAY #0.25 @fine.3

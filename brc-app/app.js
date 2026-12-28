@@ -1,0 +1,469 @@
+{
+const $ = q => document.querySelector(q), $$ = q => [...document.querySelectorAll(q)];
+const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const ic = n => `<span class="i" aria-hidden="true">${n}</span>`;
+
+// true only inside the Android app, where riders, voice and messages are real (see brc-android/real.js)
+const REAL = !!window.Native; let realTick, realMic;
+
+// id, group, icon, label, words spoken aloud
+const MSG = [
+['fuel', 'stop', 'local_gas_station', 'Fuel break', 'Fuel break. Stopping at the next pump.'],
+['five', 'stop', 'timer', '5 min break', 'Five minute break.'],
+['wash', 'stop', 'wc', 'Washroom break', 'Washroom break.'],
+['food', 'stop', 'restaurant', 'Food break', 'Food break.'],
+['chai', 'stop', 'local_cafe', 'Chai stop', 'Chai stop.'],
+['water', 'stop', 'water_drop', 'Water break', 'Water break.'],
+['photo', 'stop', 'photo_camera', 'Photo stop', 'Photo stop.'],
+['tyre', 'stop', 'tire_repair', 'Tyre check', 'Tyre check. Stopping for air.'],
+['call', 'stop', 'call', 'Phone call', 'I need to stop for a phone call.'],
+['slow', 'haz', 'speed', 'Slow down', 'Slow down.'],
+['hole', 'haz', 'warning', 'Bad road', 'Bad road ahead.'],
+['cow', 'haz', 'pets', 'Animal on road', 'Animal on the road.'],
+['jam', 'haz', 'traffic', 'Traffic ahead', 'Traffic ahead.'],
+['rain', 'haz', 'rainy', 'Rain ahead', 'Rain ahead.'],
+['slip', 'haz', 'water', 'Slippery road', 'Slippery road.'],
+['cam', 'spot', 'speed_camera', 'Speed camera', 'Speed camera here.'],
+['cop', 'spot', 'local_police', 'Cops', 'Cops here.'],
+['roll', 'crew', 'how_to_reg', 'All OK?', 'Roll call. Is everyone OK?'],
+['wait', 'crew', 'front_hand', 'Wait for me', 'Wait for me.'],
+['regroup', 'crew', 'groups', 'Regroup', 'Regroup. Let us come together.'],
+['left', 'crew', 'turn_left', 'Turn left', 'Turn left ahead.'],
+['right', 'crew', 'turn_right', 'Turn right', 'Turn right ahead.'],
+['uturn', 'crew', 'u_turn_left', 'Wrong way', 'Wrong way. We need to turn back.'],
+['flat', 'urg', 'tire_repair', 'Puncture', 'I have a puncture.'],
+['bike', 'urg', 'build', 'Bike problem', 'Bike problem. I need to stop.'],
+['ill', 'urg', 'sick', 'Feeling unwell', 'I am not feeling well. I need to stop.']];
+const GROUPS = { haz: 'Road warnings', urg: 'Need help', crew: 'Group', stop: 'Stops', own: 'Your own', spot: 'Save this place' };
+// picked by search so that colour-blind riders can tell them apart too
+const COL = ['#a0252b', '#2a5491', '#389575', '#b58cc8', '#d88a32', '#d3d7d9'], WAS = [['#c8161d', '#0f5fb8', '#0f7d72', '#6d3fa0', '#e06a00', '#4a525a'], ['#b3262c', '#2c66a3', '#2f7a70', '#6a5590', '#c26a1e', '#8a9299']], fixCol = c => COL.includes(c) ? c : COL[Math.max(0, ...WAS.map(w => w.indexOf(c)))];
+// sample places; the real app would search the map
+const DEST = { hill: ['Hilltop viewpoint', 42], lake: ['Lakeside dhaba', 65], beach: ['Beach highway', 118] };
+const PHASES = ['dawn', 'day', 'dusk', 'night'];
+
+const store = { get: (k, d) => { try { return JSON.parse(localStorage['brc-' + k]) ?? d } catch { return d } }, del: k => { try { localStorage.removeItem('brc-' + k) } catch {} }, set: (k, v) => { try { localStorage['brc-' + k] = JSON.stringify(v) } catch {} } };
+let me = store.get('me', null), fav = store.get('fav', ['fuel', 'five', 'wash', 'food', 'slow', 'wait']), own = store.get('own', []);
+let opt = { speak: true, duck: true, awake: true, lag: true, crash: true, spots: true, pub: true, calls: true, home: true, glove: false, wait: '30 seconds', voice: true, check: true, btn: 'Mute my mic', fuel: 'Every 150 km', out: 'Helmet headset', unit: 'km', link: 'Automatic', mic: 'open', ...store.get('opt', {}) };
+if (me) { me.t ??= 'classic'; me.c = fixCol(me.c) }
+let S = { v: 'home', code: '4827', name: '', crew: [], start: 0, log: [], muted: false, ptt: false, direct: false, brk: 0, took: 0, phase: '', view: 'road', wide: false, pos: 1, pos0: 1, sos: '', host: true, cap: 'You', sweep: '', dest: '', seen: {}, net: 0, queue: 0, call: '', hear: 'all', meet: null, hold: 0, pk: 0, zoom: 0, form: {} };
+let vols = store.get('vol', {}); const vol = n => vols[n] ?? 3;
+const all = () => [...MSG, ...own.map(o => [o.id, 'own', 'chat', o.t, o.t])], find = id => all().find(m => m[0] === id);
+const kind = m => m[1] === 'own' ? 'crew' : m[1], sign = m => `<span class="sign ${kind(m)}">${ic(m[2])}</span>`;
+const ini = (n, c) => `<span class="av" style="--c:${c}" aria-hidden="true">${esc([...n].slice(0, 2).join(''))}</span>`;
+const two = n => String(n).padStart(2, '0');
+const clock = ms => { const s = Math.max(0, Math.round(ms / 1000)), h = s / 3600 | 0; return (h ? h + ':' + two((s / 60 | 0) % 60) : (s / 60 | 0)) + ':' + two(s % 60) };
+const dist = k => { const a = Math.abs(k); return opt.unit === 'km' ? (a < 1 ? Math.round(a * 100) * 10 + ' m' : a.toFixed(1) + ' km') : (a * .621).toFixed(1) + ' mi' };
+const where = k => dist(k) + (k > 0 ? ' ahead' : ' behind');
+let timers = []; const later = (f, ms) => timers.push(setTimeout(f, ms)), quiet = () => { timers.forEach(clearTimeout); timers = [] };
+const ARJUN = { n: 'Arjun', c: COL[1], t: 'tourer', k: .2, bat: 82 }, PRIYA = { n: 'Priya', c: COL[2], t: 'scooter', k: -.4, bat: 46 }, KABIR = { n: 'Kabir', c: COL[3], t: 'sport', k: -.9, bat: 71 };
+const MORE = [KABIR, { n: 'Zoya', c: COL[4], t: 'classic', k: .55, bat: 64 }, { n: 'Rohan', c: COL[5], t: 'tourer', k: -.65, bat: 38 }, { n: 'Meera', c: COL[0], t: 'sport', k: .8, bat: 90 }, { n: 'Dev', c: COL[1], t: 'scooter', k: -.2, bat: 57 }];
+
+// sound
+let audio;
+function beep(f = 880, n = 1) { try { audio ??= new AudioContext(); for (let i = 0; i < n; i++) { const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + i * .22; o.frequency.value = f; g.gain.setValueAtTime(.15, t); g.gain.exponentialRampToValueAtTime(.001, t + .18); o.connect(g).connect(audio.destination); o.start(t); o.stop(t + .2) } } catch {} try { if (navigator.userActivation?.hasBeenActive) navigator.vibrate?.(n > 2 ? [300, 100, 300, 100, 300] : 80) } catch {} }
+// words wait their turn. 3 mayday, 2 road warnings, 1 messages, 0 small news. Only something more important may interrupt
+let sq = [], now1 = 0, sT;
+function say(t, p = 1) {
+  if (!opt.speak || (now1 && now1.t === t) || sq.some(x => x.t === t)) return; const x = { t, p, at: Date.now() };
+  if (p > 2) sq = sq.filter(z => z.p > 1); if (now1 && p <= now1.p) return void sq.push(x);
+  if (now1 && now1.p && p < 3) sq.push({ ...now1 }); speak(x)
+}
+function speak(x) { now1 = x; clearTimeout(sT); const end = () => { if (now1 !== x) return; clearTimeout(sT); now1 = 0; const t = Date.now(); sq = sq.filter(z => t - z.at < (z.p ? 20000 : 6000)).sort((a, b) => b.p - a.p || a.at - b.at); if (sq[0]) speak(sq.shift()) }; try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(x.t); u.onend = end; speechSynthesis.speak(u) } catch {} sT = setTimeout(end, 1500 + x.t.length * 110) }
+const hush = () => { sq = []; now1 = 0; clearTimeout(sT); try { speechSynthesis.cancel() } catch {} };
+let tt; function toast(t) { $('#toast').innerHTML = `<div>${esc(t)}</div>`; clearTimeout(tt); tt = setTimeout(() => $('#toast').innerHTML = '', 2600) }
+
+// the road: time of day, and one speed that everything on it obeys
+function phase() { const h = new Date().getHours(); document.body.dataset.p = S.phase || (h >= 5 && h < 9 ? 'dawn' : h >= 9 && h < 17 ? 'day' : h >= 17 && h < 19 ? 'dusk' : 'night') }
+let sp = 1, goal = 1, raf = 0;
+const pace = () => { for (const a of $('#scene').getAnimations({ subtree: true })) if (/^(roll|dash|spin|bob|plant)$/.test(a.animationName)) a.playbackRate = sp };
+const flow = () => speed(S.v === 'lobby' || S.v === 'done' || (S.v === 'ride' && (S.brk || S.hold || S.down)) ? 0 : 1);
+function speed(t) { goal = t; cancelAnimationFrame(raf); const step = () => { sp += (goal - sp) * .06; if (Math.abs(goal - sp) < .02) sp = goal; pace(); if (sp !== goal) raf = requestAnimationFrame(step) }; step() }
+function plant(m) { if (sp < .3) return; $('#plant').innerHTML = `<div class="post">${sign(m)}</div>`; pace() }
+$('#plant').addEventListener('animationend', () => $('#plant').innerHTML = '');
+let wetT; function rain(ms = 14000) { $('#scene').classList.add('wet'); clearTimeout(wetT); wetT = setTimeout(() => $('#scene').classList.remove('wet'), ms) }
+
+const role = r => { const n = r.me ? 'You' : r.n; return !/lobby|ride/.test(S.v) ? '' : S.cap === n ? '<span class="i rl" role="img" aria-label="Captain">flag</span>' : S.sweep === n ? '<span class="i rl" role="img" aria-label="Sweep, rides last">shield</span>' : '' };
+const rider = (r, tag, note, cls = '', gaps = '', pos = '') => {
+  const t = tag ? `<span class="tag">${pos ? `<span class="ps">${pos}</span>` : ''}<u><b></b><b></b><b></b></u>${esc(tag)}${role(r)}${!r.me && vol(r.n) === 0 && S.v === 'ride' ? '<span class="i" role="img" aria-label="Muted by you">volume_off</span>' : ''}<span class="mm"></span></span>` : '', tap = (gaps || cls.includes('tap')) && !r.me, el = tap ? 'button' : 'div';
+  return `<${el} class="r ${gone(r) ? 'off' : ''} ${cls}" data-r="${esc(r.me ? '_me' : r.n)}" ${tap ? `data-a="rider:${esc(r.n)}" aria-label="Message only ${esc(r.n)}"` : ''}>${gaps ? `<span class="gapc">${t}<span class="gp">${gaps}</span></span>` : t}${ART.bike(r.t, r.c)}<small>${note || '&nbsp;'}</small></${el}>`
+};
+const line = () => [...S.crew, { n: 'You', c: me.c, t: me.t, k: 0, me: 1 }].sort((a, b) => a.k - b.k);
+// distance to the nearest rider behind and in front, skipping anyone without signal
+// without mobile signal phones reach about 200 m, and each rider passes messages to the next
+const LINK = .2, gone = r => r.off || r.far;
+function link() { const l = line().filter(r => !r.off), i = l.findIndex(r => r.me), was = S.crew.map(r => +!!r.far).join(); for (const r of S.crew) { r.was = r.far === false && S.direct; r.far = S.direct && !r.off } for (const d of [1, -1]) for (let j = i; l[j + d] && Math.abs(l[j + d].k - l[j].k) <= (l[j + d].was || l[j + d].me ? LINK + .06 : LINK); j += d) l[j + d].far = false;
+  if (was === S.crew.map(r => +!!r.far).join()) return false; for (const r of S.crew) if (!gone(r) && r.miss) { toast(`${r.n} is close again and got ${r.miss} waiting message${r.miss > 1 ? 's' : ''}`); r.miss = 0 } return true }
+const near = (l, i) => { const on = l.filter(r => !gone(r)), j = on.indexOf(l[i]); if (j < 0) return {}; return { back: j > 0 ? on[j].k - on[j - 1].k : 0, front: j < on.length - 1 ? on[j + 1].k - on[j].k : 0, lead: j === on.length - 1, last: j === 0, one: on.length < 2 } };
+const gaps = (l, i) => { if (l[i].far) return '<span class="solo1">Out of reach</span>'; if (l[i].off) return `<span class="solo1">Lost ${clock(Date.now() - (l[i].seen || Date.now()))} ago</span>`; const g = near(l, i); return g.one ? `<span class="solo1">${S.direct && S.crew.length ? 'None in reach' : 'Riding alone'}</span>` : `<span>${g.last ? '&nbsp;Last' : ic('arrow_left') + dist(g.back).replace(' ', '')}</span><span>${g.lead ? 'Lead' : dist(g.front).replace(' ', '') + ic('arrow_right')}</span>` };
+const PACK = {
+  home: () => [PRIYA, { ...me, me: 1 }, ARJUN].map(r => rider(r, r.me ? me.n : '', '')).join(''),
+  setup: () => rider(S.form, '', ''),
+  lobby: () => line().map(r => rider(r, r.n, r.me ? 'You' : 'Ready', 'tap ' + (r.fresh ? 'in' : ''))).join(''),
+  ride: () => line().map((r, i, l) => rider(r, r.n, r.me ? kmh() : ic('chat') + 'Message', '', gaps(l, i), l.length - i)).join(''),
+  done: () => line().map(r => rider(r, r.n, '')).join('')
+};
+const say2 = n => n === 1 ? '1 rider' : n + ' riders';
+const vel = () => (57 + 4 * Math.sin(Date.now() / 5000)) * sp;
+// how far away to warn: about 25 seconds before, then about 13. The simulations showed 100 m is too late above 50 km/h
+const warn1 = () => Math.max(.25, Math.min(.8, vel() / 3600 * 25)), warn2 = () => Math.max(.1, Math.min(.45, vel() / 3600 * 13));
+const kmh = () => { const v = Math.round(vel()); return opt.unit === 'km' ? v + ' km/h' : Math.round(v * .621) + ' mph' };
+let shown = '';
+function pack() {
+  const p = $('.pack'), f = PACK[S.v], n = S.crew.length + 1, park = S.v === 'lobby' || S.v === 'done', old = {}, live = S.v === 'ride';
+  if (live) for (const e of p.children) old[e.dataset.r] = [e.getBoundingClientRect().left, e.classList.contains('talk')];
+  p.className = `pack ${S.v === 'setup' ? 'solo' : ''} ${live ? 'ride-on' : ''} ${park ? `park n${n} ${n > 4 ? 'lanes' : ''} ${n > 8 ? 'many' : ''}` : ''}`; p.innerHTML = f ? f() : '';
+  for (const r of S.crew) r.fresh = 0;
+  if (live) { const now = line().map(r => r.n).join(); if (shown !== now) { const m = ride('_me'); p.scrollLeft = m.offsetLeft + m.offsetWidth / 2 - p.clientWidth / 2 } shown = now; for (const e of p.children) { const o = old[e.dataset.r]; if (!o) continue; if (o[1]) e.classList.add('talk'); const dx = o[0] - e.getBoundingClientRect().left; if (Math.abs(dx) > 4 && !matchMedia('(prefers-reduced-motion:reduce)').matches) e.animate([{ transform: `translateX(${dx}px)` }, { transform: 'none' }], { duration: 900, easing: 'ease-in-out' }) } } else shown = '';
+  const c = $('#cnt'); if (c) c.textContent = n; pace(); mic(); chart(1)
+}
+// map and timing tower
+function chart(jump) {
+  if (S.v !== 'ride' || S.view !== 'map') return; const m = $('#map'); if (!$('#cam')) m.innerHTML = MAP.html() + '<div class="tower" aria-label="Riding order"></div><span class="mnote">Sample map</span><button id="fm" data-a="wide" aria-label="Bigger map"></button><div id="zm"><button data-a="zoom:1.5" aria-label="Zoom in"><span class="i">add</span></button><button data-a="zoom:.667" aria-label="Zoom out"><span class="i">remove</span></button><button data-a="zoom:0" aria-label="Show the whole group"><span class="i">groups</span></button></div>';
+  const l = line().reverse(), n = l.length;
+  $('#fm').innerHTML = ic(S.wide ? 'close_fullscreen' : 'open_in_full');
+  const nx = chip(), t = l.map((r, i) => { const g = near([...l].reverse(), n - 1 - i), in1 = `<b>${i + 1}</b><i style="background:${r.c}"></i><span>${esc(r.n)}</span><em>${gone(r) ? 'No signal' : g.lead ? 'Lead' : '+' + dist(g.front)}</em>`; return r.me ? `<div>${in1}</div>` : `<button data-a="rider:${esc(r.n)}">${in1}</button>` }).join('') + (S.dest ? `<button class="go" data-a="sheet:plan">${ic('sports_score')}<span>To go</span>${far(left())}</button>` : '') + (nx ? `<button class="${nx[0]}" data-a="${nx[1]}">${nx[3]}<span>${nx[4]}</span><em>${nx[5]}</em></button>` : '');
+  const w = $('.tower'); if (w._h !== t) w.innerHTML = w._h = t;
+  MAP.draw(m, l.map((r, i) => ({ id: r.me ? '_me' : r.n, me: r.me, k: r.k, cls: (r.me ? 'you ' : '') + (gone(r) ? 'offm ' : '') + (S.sos === r.n ? 'help' : ''), html: ini(r.me ? me.n : r.n, r.c) + `<span class="ps">${i + 1}</span>` })), S.pos, jump, [...(S.meet ? [{ id: 'meet', spot: 1, k: ahead(S.meet), fit: Math.abs(ahead(S.meet)) < 1.5, act: 'sheet:meet', label: 'Meeting point', cls: 'sp', html: `<span class="sign flag">${ic('flag')}</span>` }] : []), ...spots.map(s => { const k = ahead(s), t = find(s.id); return { id: 'sp' + s.key, spot: 1, k, fit: k > 0 && k <= 1, act: 'spot:' + s.key, label: t[3], cls: 'sp', html: sign(t) } })], S.wide ? S.zoom : 0)
+}
+const left = () => S.dest ? Math.max(0, DEST[S.dest][1] - (S.pos - S.pos0)) : 0;
+const far = k => opt.unit === 'km' ? k.toFixed(1) + ' km' : (k * .621).toFixed(1) + ' mi';
+const PLACE = { local_gas_station: 'fuel pump', local_cafe: 'chai stop', restaurant: 'restaurant', wc: 'washroom' };
+const chip = () => { const x = nextSpot(); if (x) return ['near', 'spot:' + x[1].key, find(x[1].id)[3] + ' ahead', sign(find(x[1].id)), x[1].id === 'cam' ? 'Camera' : 'Cops', dist(x[0])]; if (S.meet) return ['meet', 'sheet:meet', 'Meeting point', ic('flag_circle'), 'Meet', (ahead(S.meet) < -.03 ? '−' : '') + dist(ahead(S.meet))]; return null };
+function trip() { if (S.v !== 'ride') return; const x = chip(), h = x ? `<button class="${x[0]}" data-a="${x[1]}" aria-label="${x[2]}">${x[3]}${x[5]}</button>` : `<button data-a="sheet:plan">${ic('sports_score')}${S.dest ? far(left()) : S.host ? 'Where to?' : 'Ride plan'}</button>`, e = $('#trip'); if (e._h !== h) e.innerHTML = e._h = h }
+const toggle = () => $('#vt').innerHTML = [['road', 'two_wheeler', 'Road'], ['map', 'map', 'Map']].map(v => `<button data-a="look:${v[0]}" aria-pressed="${S.view === v[0]}"><span>${ic(v[1])}${v[2]}</span></button>`).join('');
+function look(v) { S.view = v; if (v === 'road') S.wide = false; $('#scene').classList.toggle('map', v === 'map'); $('#phone').classList.toggle('wide', !!S.wide && S.v === 'ride'); toggle(); chart(1); if (v === 'road') pace() }
+
+const HUD = {
+  home: () => `<div><h1>BRC</h1><p>Bike Radio Channel</p></div><button class="ib" data-a="nav:settings" aria-label="Settings">${ic('settings')}</button>`,
+  setup: () => `${store.get('me', 0) ? `<button class="ib" data-a="nav:home" aria-label="Back" style="margin:0 6px 0 -6px">${ic('arrow_back')}</button>` : ''}<div><h2>${store.get('me', 0) ? 'Your bike or car' : 'Set up your bike or car'}</h2></div>`,
+  lobby: () => `<button class="ib" data-a="nav:home" aria-label="Leave group" style="margin:0 6px 0 -6px">${ic('close')}</button><div><h2>${esc(S.name)}</h2></div><button class="ib" data-a="sheet:name" aria-label="Rename ride">${ic('edit')}</button>`,
+  ride: () => `<button class="ttl" data-a="sheet:riders" aria-label="Riders, volume and invite"><h2>${esc(S.name)}</h2><small class="${S.net ? 'bad' : ''}">${ic(S.net ? 'signal_disconnected' : S.call ? 'call' : S.direct ? 'cell_tower' : 'signal_cellular_alt')}<span id="clk"></span><span class="c">${ic('two_wheeler')}<span id="cnt">${S.crew.length + 1}</span>${ic('expand_more')}</span></small></button><button class="ib" id="demoBtn" data-a="sheet:demo" aria-label="Preview controls">${ic('smart_display')}</button><button class="ib" data-a="pocket" aria-label="Lock and darken the screen">${ic('lock')}</button><button class="ib" data-a="sheet:leave" aria-label="Leave ride">${ic('logout')}</button>`,
+  done: () => `<div><h2>${esc(S.name)}</h2><small>Ride finished</small></div>`
+};
+const PROP = {
+  lobby: () => `<div class="stone"><b>Ride code</b><strong>${S.code}</strong></div>`,
+  ride: () => S.brk ? `<div class="stone"><b>Break</b><strong id="brk">${clock(S.brk - Date.now())}</strong><button data-a="ridenow">Ride now</button></div>` : '',
+  done: () => `<div class="stone"><b>Ride time</b><strong>${clock(S.took)}</strong></div>`
+};
+const micSeg = () => `<div class="seg">${[['open', 'Hands-free'], ['ptt', 'Hold to talk']].map(m => `<button data-a="micmode:${m[0]}" aria-pressed="${opt.mic === m[0]}">${m[1]}</button>`).join('')}</div><p class="note" id="micNote">${micNote()}</p>`;
+const micNote = () => opt.mic === 'open' ? 'Opens by itself when you speak, so the group does not hear your wind and engine all the time. Tap the mic to mute.' : 'Your group hears you only while you hold the mic button.';
+const tile = (m, edit) => `<button class="tile" data-a="${edit ? 'fav' : 'send'}:${m[0]}" ${edit ? `aria-pressed="${fav.includes(m[0])}"` : ''}>${edit && fav.includes(m[0]) ? `<span class="i tick" aria-hidden="true">check_circle</span>` : ''}${sign(m)}<span>${esc(m[3])}</span></button>`;
+const story = () => S.log.length ? `<div class="story">${S.log.map(e => `<div class="row">${e.may ? `<span class="sign urg">${ic('sos')}</span>` : sign(e.m)}<span class="g"><b>${esc(e.may ? 'Mayday' : e.m[3])}</b><small>${esc(e.who)}${e.to ? ` to ${esc(e.to)} only` : ''}, ${e.t}</small></span></div>`).join('')}</div>` : '<p class="note">No messages yet. Tap a road sign to send one to everyone.</p>';
+
+const V = {
+  home: () => { const l = store.get('last', null), on = live(); return `<div class="pad">${on ? `<button class="big yel" data-a="rejoin">${ic('login')}<span class="el">Go back to ${esc(on.name)}</span></button>` : ''}<button class="big ${on ? 'wht' : 'yel'}" data-a="make">${ic('two_wheeler')}Start a ride</button><button class="big ${on ? 'plain' : 'wht'}" data-a="nav:join">${ic('group_add')}Join a ride</button><div class="two"><button class="big plain" data-a="editMe">${ic('palette')}Your bike</button><button class="big plain" data-a="${l ? 'again' : 'demo:talk:Arjun'}">${ic(l ? 'history' : 'smart_display')}${l ? 'Ride again' : 'See a demo'}</button></div></div>` },
+  setup: () => `<div class="scroller"><label class="f">Your name<input id="fn" maxlength="12" autocomplete="off" value="${esc(S.form.n)}" placeholder="What your group calls you"></label>
+<div class="f"><span>What you ride or drive</span><div class="types">${Object.entries(ART.TYPES).map(([k, t]) => `<button data-a="type:${k}" aria-pressed="${S.form.t === k}">${ART.bike(k, S.form.c)}${t[0]}</button>`).join('')}</div></div>
+<div class="f"><span>Your colour</span><div class="cols">${COL.map((c, i) => `<button data-a="col:${i}" style="background:${c}" aria-pressed="${S.form.c === c}" aria-label="${['Red', 'Blue', 'Teal', 'Purple', 'Orange', 'Grey'][i]}"></button>`).join('')}</div></div>
+<label class="f">Blood group, optional<select id="fb">${['', 'A+', 'A−', 'B+', 'B−', 'AB+', 'AB−', 'O+', 'O−'].map(b => `<option value="${b}" ${b === S.form.b ? 'selected' : ''}>${b || 'Not set'}</option>`).join('')}</select><span class="note">Your group sees this only if you send a mayday.</span></label><label class="f">Emergency contact, optional<input id="en" maxlength="20" autocomplete="off" value="${esc(S.form.en || '')}" placeholder="Name"></label><label class="f">Their phone number<input id="ep" type="tel" maxlength="18" autocomplete="off" value="${esc(S.form.ep || '')}" placeholder="Phone number"><span class="note">The app texts them your location if you crash or send a mayday. Saved only on this phone.</span></label></div><div class="pad"><button class="big yel" data-a="saveMe">Save</button></div>`,
+  join: () => `<div class="bar"><button class="ib" data-a="nav:home" aria-label="Back">${ic('arrow_back')}</button><h2>Join a ride</h2></div><div class="scroller"><label class="f">Type the ride code<input id="jc" class="plate" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="0000"></label><button class="big yel" data-a="joinCode">${ic('two_wheeler')}Join</button>
+<div><h3>Rides near you</h3><button class="row" data-a="joinNear"><span style="display:flex">${ini('Arjun', ARJUN.c)}<span style="margin-left:-8px;display:flex">${ini('Priya', PRIYA.c)}</span></span><span class="g"><b>Sunday hill run</b><small>Arjun and Priya are waiting</small></span>${ic('chevron_right')}</button></div><p class="note">Sample ride. Any 4 digits work in this preview.</p></div>`,
+  lobby: () => `<div class="pad"><h3 style="text-align:center;padding-top:4px">${S.crew.length ? say2(S.crew.length + 1) + ' here, ready to go' : 'Waiting for your buddies…'}</h3><div class="two"><button class="big plain" data-a="sheet:qr">${ic('qr_code_2')}Invite</button><button class="big plain" data-a="sheet:plan">${ic('sports_score')}Ride plan</button></div><button class="big yel" data-a="ride">${ic('two_wheeler')}Start riding</button></div>`,
+  ride: () => `<div class="ride"><section class="quick" aria-label="Quick messages">${fav.map(find).filter(Boolean).slice(0, opt.glove ? 4 : 6).map(m => tile(m)).join('')}</section><section class="spots" aria-label="Save this place and warn others">${['cam', 'cop'].map(k => find(k)).map(m => `<button class="plain" data-a="send:${m[0]}">${sign(m)}${m[3]}</button>`).join('')}</section><section class="dock"><button id="may" class="redb hb" aria-label="Mayday. Press and hold for one second"><span>Mayday</span><em><span>hold 1 sec</span></em></button><button id="mic"></button><button id="allb" class="plain" data-a="sheet:all">${ic('apps')}<span>All signs</span></button></section></div>`,
+  done: () => `<div class="scroller"><div class="stats"><div><b>${S.crew.length + 1}</b>riders</div><div><b>${S.log.filter(e => !e.may && e.m[1] === 'stop').length}</b>stops</div><div><b>${S.log.length}</b>messages</div></div><h3>The story of this ride</h3>${story()}</div><div class="pad"><button class="big yel" data-a="nav:home">Done</button></div>`,
+  settings: () => `<div class="bar"><button class="ib" data-a="nav:home" aria-label="Back">${ic('arrow_back')}</button><h2>Settings</h2></div><div class="scroller"><div class="f"><span>Microphone</span>${micSeg()}</div>
+${[['While riding', [['speak', 'Speak messages aloud', 'Hear them without looking at the phone'], ['voice', 'Voice commands', 'Say “Hey buddy, low on fuel” to send it'], ['duck', 'Lower music while talking', 'Music returns when the group is quiet'], ['calls', 'Pause the group during phone calls', 'Nobody hears your call, and they see you are busy'], ['glove', 'Big buttons for gloves', 'Shows your first 4 signs, much bigger'], ['awake', 'Keep screen on', 'Uses more battery']]], ['Safety', [['crash', 'Crash check', 'Sends mayday if you don’t answer. Stops by itself if you ride on'], ['lag', 'Warn when someone falls behind or stops', 'Everyone hears if a rider stops for 1 minute. Only the captain hears if someone is far behind'], ['check', 'Quick check before each ride', 'Fuel, tyres, lights, helmet and papers']]], ['Speed cameras and cops', [['spots', 'Warn me before saved places', '25 seconds before, and again closer. Earlier when you ride faster'], ['pub', 'Share places I mark with all BRC riders', 'They never see your name']]], ['Privacy', [['home', 'Hide my home area', 'Nobody sees you within 500 m of home']]]].map(g => `<div><h3>${g[0]}</h3>${g[1].map(o => `<button class="row" role="switch" aria-checked="${opt[o[0]]}" data-a="tog:${o[0]}"><span class="g"><b>${o[1]}</b><small>${o[2]}</small></span><span class="sw"></span></button>`).join('')}${g[0].startsWith('Speed') ? `<button class="row" data-a="sheet:spots"><span class="g"><b>Saved places</b><small>See or remove them</small></span>${ic('chevron_right')}</button>` : ''}</div>`).join('')}
+${[['btn', 'Headset button', ['Mute my mic', 'Send Wait for me', 'Send Fuel break', 'Do nothing']], ['fuel', 'Remind me to refuel', ['Off', 'Every 100 km', 'Every 150 km', 'Every 200 km']], ['wait', 'Crash check waits', ['15 seconds', '30 seconds', '60 seconds']], ['out', 'Sound comes from', ['Helmet headset', 'Phone speaker', 'Wired earphones']], ['link', 'Connection', ['Automatic', 'Internet only', 'Direct phone link only, up to 200 m']], ['unit', 'Distance in', ['km', 'miles']]].map(o => `<label class="f">${o[1]}<select id="s-${o[0]}" data-opt="${o[0]}">${o[2].map(x => `<option ${opt[o[0]] === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label>`).join('')}<div><p class="note" style="margin-bottom:10px">BRC knows your location only during a ride. Your rides stay on this phone.</p><button class="big plain" data-a="wipe">Delete all my data</button></div></div>`
+};
+function qr() { try { const q = qrcode(0, 'M'); q.addData('BRC ride code ' + S.code); q.make(); const n = q.getModuleCount(); let d = ''; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) d += `M${x} ${y}h1v1h-1z`; return `<div class="qr"><svg viewBox="0 0 ${n} ${n}" role="img" aria-label="QR code for this ride"><path d="${d}" fill="#17191b"/></svg></div>` } catch { return '<p>The QR code could not load. Share the ride code instead.</p>' } }
+
+function go(v) { if (S.pk) unlock(); S.v = v; $('#phone').dataset.v = v; $('#phone').classList.toggle('gl', opt.glove); $('#toast').innerHTML = ''; $('#plant').innerHTML = ''; $('#hud').innerHTML = HUD[v]?.() || ''; $('#view').innerHTML = V[v](); $('#prop').innerHTML = PROP[v]?.() || ''; trip(); if (v !== 'ride') { $('.pack').innerHTML = ''; S.wide = false } look(S.view); pack(); if (v !== 'ride') { cq = []; hush(); wipeCard() } flow(); size(); tick() }
+const prop = () => $('#prop').innerHTML = PROP[S.v]?.() || '';
+const size = () => $('#scene').style.setProperty('--h', $('#scene').clientHeight + 'px');
+const sizer = new ResizeObserver(() => { size(); chart(1) }); sizer.observe($('#scene'));
+function mic() {
+  if (REAL) realMic();
+  const mm = $('[data-r="_me"] .mm'); if (mm && S.v === 'ride') mm.innerHTML = opt.mic === 'open' && S.muted ? ic('mic_off') : '';
+  const b = $('#mic'); if (!b) return; const p = opt.mic === 'ptt', on = p ? S.ptt : !S.muted;
+  if (S.call) { b.className = 'mu'; b.innerHTML = ic('call') + '<span>On a call</span>'; return } b.className = on ? 'on' : p ? 'pt' : 'mu'; b.innerHTML = ic(on || p ? 'mic' : 'mic_off') + `<span>${p ? (on ? 'Talking' : 'Hold to talk') : on ? 'Mic on' : 'Muted'}</span>`; b.setAttribute('aria-pressed', on);
+  $('[data-r="_me"]')?.classList.toggle('talk', p && S.ptt)
+}
+let beat = 0;
+function tick() {
+  phase(); if (S.v !== 'ride') return;
+  if (S.brk && Date.now() > S.brk) { beep(660, 2); say('Break over. Time to ride.'); A.ridenow(); toast('Break over. Time to ride') }
+  if (REAL) return realTick();
+  const c = $('#clk'); if (c) c.textContent = S.net ? 'Reconnecting ' + clock(Date.now() - S.net) : S.call ? 'On a call' : (S.hear === 'signs' ? 'Voice off ' : S.direct ? `Direct, reaches ${S.crew.filter(r => !gone(r)).length} ` : 'Live ') + (S.direct ? '' : clock(Date.now() - S.start)); if (link()) pack(); if (beat % 5 === 0) saveLive();
+  const b = $('#brk'); if (b) b.textContent = clock(S.brk - Date.now());
+  S.pos += vel() / 3600;
+  if (!(++beat % 3) && !S.brk && !S.hold && !S.net) {
+    const was = line().map(r => r.n).join();
+    for (const r of S.crew) if (!r.off) { const s = Math.sign(r.k), lim = r.lag ? 9 : 1.2; r.k = s * Math.min(lim, Math.max(.04, Math.abs(r.k) + (Math.random() - .5) * .05)) }
+    const l = line(); if (l.map(r => r.n).join() !== was) return pack();
+    l.forEach((r, i) => { const e = $(`.pack [data-r="${r.me ? '_me' : r.n}"] .gp`); if (e) e.innerHTML = gaps(l, i) })
+  }
+  const me1 = $('.ride-on [data-r="_me"] small'); if (me1) me1.textContent = kmh();
+  if (!S.brk && !S.hold) { watch(); arrive() } trip(); chart(); if (S.pk) pocket()
+}
+setInterval(tick, 1000);
+const ride = n => $(`[data-r="${n}"]`);
+const hears = n => vol(n) > 0 && (S.hear === 'all' || (S.hear === 'cap' && S.cap === n)) && !S.net && !S.call;
+function talk(n, ms = 3400) { const e = ride(n); if (!e || e.classList.contains('off') || !hears(n)) return; e.classList.add('talk'); later(() => ride(n)?.classList.remove('talk'), ms) }
+
+// overhead board: what you send, what you receive, and warnings
+let ct, cur = 0, card = 0, cq = [], held = 0;
+const wipeCard = () => { clearTimeout(ct); cur = 0; card = 0; $('#card').innerHTML = ''; $('#card').dataset.sp = '' };
+const closeCard = () => { wipeCard(); setTimeout(rest, 300) };
+// a card you have not answered comes back after a more important one. "Ride on" and "End call" always come back
+function show(f, p = 1, ms = 14000) { const x = { f, p, ms, at: Date.now() }; if ($('.may') || (card && p <= card.p)) { cq.push(x); if (cq.length > 6) cq.sort((a, b) => b.p - a.p || b.at - a.at).pop(); if (card.ms && card.ms <= 14000) { clearTimeout(ct); ct = setTimeout(closeCard, Math.max(0, 6000 - (Date.now() - card.on))) } return more() } if (card && !card.home) cq.push(card); put(x) }
+function put(x) { wipeCard(); x.f(); card = x; x.on = Date.now(); more(); if (x.ms) ct = setTimeout(closeCard, cq.length && x.ms <= 14000 ? 6000 : x.ms) }
+function rest() { if (S.v !== 'ride' || $('#card').innerHTML || $('.may')) return; const t = Date.now(); cq = cq.filter(x => t - x.at < (x.p > 1 ? 20000 : 90000)).sort((a, b) => b.p - a.p || a.at - b.at); const x = cq.shift(); if (x) put(x); else if (S.call && !REAL) callCard(); else if (S.hold && held) put({ f: held, p: .5, home: 1 }) }
+const more = () => { const e = $('#card .msg'); if (!e) return; $('#cq')?.remove(); if (cq.length) e.insertAdjacentHTML('beforeend', `<p id="cq">${cq.length} more waiting</p>`) };
+const callCard = () => put({ f: () => board(['', 'crew', 'call'], 'Group is paused. They see you’re on a call', 'On a call', `<div class="two" style="grid-template-columns:1fr"><button class="big" data-a="hang">End call</button></div>`), p: .5, home: 1 });
+const board = (m, over, title, extra, still) => ($('#toast').innerHTML = '', $('#card').dataset.sp = '', $('#card')).innerHTML = `<div class="msg" ${still ? 'style="animation:none"' : ''}><div class="top">${sign(m)}<div>${over ? `<p>${over}</p>` : ''}<strong>${esc(title)}</strong></div></div>${extra}</div>`;
+const stamp = () => new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+function effect(m) { if (m[0] !== 'five') plant(m); if (m[0] === 'rain') rain(); if (m[0] === 'slow' || m[0] === 'hole' || m[0] === 'cow') { if (goal) speed(.35); later(flow, 5000) } }
+function startBreak() { S.brk = Date.now() + 3e5; prop(); flow() }
+const NEXT = { fuel: 'local_gas_station', chai: 'local_cafe', food: 'restaurant', wash: 'wc' }, ahd = id => NEXT[id] && MAP.next(S.pos).find(p => p.icon === NEXT[id]);
+const para = t => `<p style="margin-top:12px">${t}</p>`;
+const sentTo = () => { const n = S.crew.length, k = S.crew.filter(r => !gone(r)).length; return !n ? 'No other riders yet' : k === n ? 'Sent to everyone' : k ? `Sent to ${k} of ${n}. The rest get it later` : 'Nobody in reach. They get it later' };
+function send(id) {
+  if (id === 'regroup') { closeCard(); return sheet('meet') }
+  closeCard(); const m = find(id), e = { who: 'You', m, t: stamp(), id: Math.random() }; S.log.push(e); for (const r of S.crew) if (gone(r)) r.miss = (r.miss || 0) + 1; closeSheet(); beep(); const pl = ahd(id); say(S.net ? 'No signal. It will be sent when you are back.' : m[4] + (pl ? ` Next ${PLACE[pl.icon]} in ${opt.unit === 'km' ? pl.d.toFixed(1) + ' kilometres' : (pl.d * .621).toFixed(1) + ' miles'}.` : '')); effect(m); if (S.net) S.queue++; if (id === 'five') startBreak();
+  const mk = m[1] === 'spot' && mark(id, 'You', 0), late = S.crew.filter(r => r.k < 0 && !r.off).map(r => r.n);
+  if (mk) { S.seen[mk.s.key] = 3; if (mk.fresh) e.sp = mk.s.key; chart() }
+  const info = S.net ? para('No signal right now. It goes out by itself when you are back.') : pl ? para(`Next ${PLACE[pl.icon]} is ${far(pl.d)} ahead.`) : mk ? `<p style="margin-top:12px">${mk.fresh ? 'Place saved on the map.' : 'Already on the map. Time updated.'} ${late.length === 1 ? esc(late[0]) + ' is behind you and will be warned.' : late.length ? late.length + ' riders behind you will be warned.' : 'Whoever rides here next will be warned.'}</p>` : '';
+  const got = {}, roll = id === 'roll';
+  const draw = still => board(m, S.net ? 'Waiting for signal' : sentTo(), m[3], `${info}<div class="acks">${S.crew.map(r => `<span>${ini(r.n, r.c)}${S.crew.length > 3 ? '' : esc(r.n)}${ic(gone(r) || S.net ? 'wifi_off' : got[r.n] ? (roll ? 'thumb_up' : 'check_circle') : 'more_horiz')}</span>`).join('')}</div><div class="two"><button class="big" data-a="closeCard">Done</button><button class="big o" data-a="undo:${e.id}">Cancel it</button></div>`, still);
+  clearTimeout(ct); cur = e.id; draw(); if (!S.net) S.crew.filter(r => !gone(r)).forEach((r, i) => later(() => { got[r.n] = 1; if (roll) { talk(r.n, 900); if (Object.keys(got).length === S.crew.length) say('Everyone is OK.', 0) } if (cur === e.id) draw(1) }, 900 + i * 900));
+  ct = setTimeout(() => { if (cur === e.id) closeCard() }, 7000)
+}
+// one rider only: nobody else hears it or sees it
+const only = id => { const m = [...find(id)]; if (id === 'roll') { m[3] = 'You OK?'; m[4] = 'Are you OK?' } if (id === 'regroup') { m[3] = 'Come to me'; m[4] = 'Come to me.' } return m };
+function tell(id) {
+  const n = S.to, r = S.crew.find(x => x.n === n); if (!r) return; const m = only(id), e = { who: 'You', to: n, m, t: stamp(), id: Math.random() }; S.log.push(e); if (m[1] === 'spot') { const k = mark(id, 'You', 0, n); S.seen[k.s.key] = 3; if (k.fresh) e.sp = k.s.key; chart() } if (gone(r)) r.miss = (r.miss || 0) + 1; closeSheet(); beep(760); say('To ' + n + ' only. ' + m[4]); let got = 0;
+  const draw = still => board(m, `${ic('lock')}Only to ${esc(n)}`, m[3], `<div class="acks"><span>${ini(r.n, r.c)}${esc(n)} ${gone(r) || S.net ? (S.net ? 'gets it when you have signal' : r.far ? 'is out of reach. Sending when close' : 'has no signal. Sending when back') : got ? (id === 'roll' ? 'is OK' : 'heard it') : ''}${ic(gone(r) || S.net ? 'wifi_off' : got ? 'check_circle' : 'more_horiz')}</span></div><div class="two"><button class="big" data-a="closeCard">Done</button><button class="big o" data-a="undo:${e.id}">Cancel it</button></div>`, still);
+  clearTimeout(ct); cur = e.id; draw(); if (S.net) S.queue++; else if (!gone(r)) later(() => { got = 1; if (cur === e.id) draw(1) }, 1200); ct = setTimeout(() => { if (cur === e.id) closeCard() }, 7000)
+}
+function whisper(n, id) {
+  const r = S.crew.find(x => x.n === n), m = only(id); if (!r) return; S.log.push({ who: n, to: 'you', m, t: stamp() }); beep(760, 2); say(n + ', only to you. ' + m[4]);
+  show(() => board(m, `${ic('lock')}Only to you, from ${esc(n)}`, m[3], `<div class="two"><button class="big" data-a="reply:${esc(n)}">${ic('thumb_up')}OK</button><button class="big o" data-a="rider:${esc(n)}">Reply</button></div>`))
+}
+function incoming(n, id) {
+  const m = find(id), r = S.crew.find(x => x.n === n); if (!r || S.v !== 'ride') return; S.log.push({ who: n, m, t: stamp() }); beep(1040, 2); talk(n, 2800); const mk = m[1] === 'spot' && mark(id, n, r.k).s; if (mk) { S.seen[mk.key] = r.k > 0 ? (r.k <= warn1() ? 1 : 0) : 3; chart() } else effect(m); say(n + ' says. ' + (mk ? `${m[3]}, ${spoken(Math.abs(r.k))} ${r.k > 0 ? 'ahead' : 'behind'}.` : m[4]), m[1] === 'haz' || mk ? 2 : 1);
+  const ask = m[1] === 'stop' || m[1] === 'urg';
+  show(() => { const pl = ahd(id); board(m, `${esc(n)}, ${where(r.k)}`, m[3], `${pl ? para(`Next ${PLACE[pl.icon]} is ${far(pl.d)} ahead.`) : ''}<div class="${ask ? 'two' : 'two one'}" ${ask ? '' : 'style="grid-template-columns:1fr"'}><button class="big" data-a="ack:${id}">${ic('thumb_up')}OK</button>${ask ? '<button class="big o" data-a="nack">Can’t stop</button>' : ''}</div>`); if (mk) $('#card').dataset.sp = mk.key }, m[1] === 'haz' || mk ? 2 : m[1] === 'urg' ? 1.5 : 1)
+}
+function lagging(n) {
+  const r = S.crew.find(x => x.n === n); if (!r) return; r.k = -1.4; r.lag = 1; r.off = false; pack(); if (!opt.lag) return;
+  if (S.cap !== 'You') return toast(`${n} is far behind. ${S.cap} has been told`);
+  say('Captain, ' + n + ' is far behind.'); alertBoard('social_distance', `${n} is ${where(r.k)}. Only you see this`, 'Ride a little slower?', `<button class="big" data-a="slowall:${n}">Slow down all</button>`, `<button class="big o" data-a="closeCard">Not now</button>`)
+}
+// saved places: where someone tapped Speed camera or Cops. Cameras stay; cops fade after 2 hours unless someone says they are still there
+let spots = store.get('spots', []);
+const keepSpots = () => store.set('spots', spots.filter(s => !s.to)), HRS = 72e5;
+const ahead = s => { const n = MAP.len(), d = (((s.p - S.pos) % n) + n) % n; return d > n / 2 ? d - n : d };
+const by = s => `Marked by ${s.by === 'You' ? 'you' : esc(s.by)}, ${new Date(s.at).toLocaleString([], new Date(s.at).toDateString() === new Date().toDateString() ? { hour: 'numeric', minute: '2-digit' } : { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}`;
+const spoken = d => opt.unit === 'km' ? (d > .2 ? Math.round(d * 20) * 50 : Math.round(d * 100) * 10) + ' metres' : (d * .621).toFixed(1) + ' miles';
+let nextSpot = () => opt.spots ? spots.map(s => [ahead(s), s]).filter(x => x[0] > 0 && x[0] <= 1).sort((x, y) => x[0] - y[0])[0] : null;
+function mark(id, who, k, to) {
+  const n = MAP.len(), p = (((S.pos + k) % n) + n) % n, old = spots.find(s => s.id === id && s.to === to && Math.abs(ahead(s) - k) < .15);
+  if (old) { old.at = Date.now(); keepSpots(); return { s: old } }
+  const s = { key: Date.now().toString(36) + (Math.random() * 1e4 | 0), id, p, by: who, to, at: Date.now() }; spots.push(s); keepSpots(); return { s, fresh: 1 }
+}
+const unmark = key => { spots = spots.filter(s => s.key !== key); delete S.seen[key]; keepSpots(); trip(); chart() };
+function watch() {
+  if (spots.some(s => s.id === 'cop' && Date.now() - s.at > HRS)) { spots = spots.filter(s => s.id !== 'cop' || Date.now() - s.at <= HRS); keepSpots() }
+  if (!opt.spots) return;
+  for (const s of spots) {
+    const d = ahead(s), st = S.seen[s.key] || 0, m = find(s.id), busy = $('.may') || $('.sheet') || ($('#card').innerHTML && $('#card').dataset.sp !== s.key);
+    if (Math.abs(d) > 1) { delete S.seen[s.key]; continue }
+    if (d > 0 && d <= warn2() && st < 2) { S.seen[s.key] = 2; if ($('.may')) continue; beep(980, 2); say(m[3] + '. ' + spoken(d), 2); if (S.view === 'road') plant(m); if (busy || !$('#card').innerHTML) toast(`${m[3]} in ${dist(d)}`) }
+    else if (d > 0 && d <= warn1() && st < 1) {
+      S.seen[s.key] = 1; if ($('.may')) continue; beep(880, 2); say(`${m[3]} in ${spoken(d)}`, 2); if ($('.sheet')) { toast(`${m[3]} in ${dist(d)}`); continue }
+      show(() => { const d = ahead(s); board(m, by(s), d > 0 ? `${m[3]} in ${dist(d).replace(' ', '\u00a0')}` : m[3] + ' here', '<div class="two" style="grid-template-columns:1fr"><button class="big" data-a="closeCard">OK</button></div>'); $('#card').dataset.sp = s.key }, 2, 9000)
+    } else if (d <= 0 && st && st < 3) {
+      S.seen[s.key] = 3; if (busy) continue; closeCard(); if (s.id !== 'cop') continue;
+      say('Are the cops still there?', 0); show(() => { board(m, by(s), 'Cops still there?', `<div class="two"><button class="big" data-a="still:${s.key}">Yes</button><button class="big o" data-a="gone:${s.key}">No, gone</button></div>`); $('#card').dataset.sp = s.key }, 1, 12000)
+    }
+  }
+}
+// meeting point: everyone rides to it, then waits until the group is complete
+function meetAt(i) {
+  const here = i === 'here', p = here ? { p: S.pos, d: 0 } : MAP.next(S.pos)[+i], nm = here ? 'where I am now' : 'the next ' + PLACE[p.icon];
+  S.meet = { p: p.p, icon: here ? 'person_pin_circle' : p.icon, nm: here ? 'Where you stopped' : PLACE[p.icon][0].toUpperCase() + PLACE[p.icon].slice(1), here }; closeSheet(); const m = ['', 'crew', 'groups', 'Regroup']; S.log.push({ who: 'You', m, t: stamp() }); beep(); say('Regroup. Meet at ' + nm + '.');
+  board(m, S.net ? 'Waiting for signal' : sentTo(), 'Meet at ' + nm, `${here ? '' : para(far(p.d) + ' ahead. Everyone sees it on their map.')}<div class="two"><button class="big" data-a="closeCard">Done</button><button class="big o" data-a="nomeet">Cancel it</button></div>`); clearTimeout(ct); ct = setTimeout(closeCard, 8000); trip(); chart()
+}
+function arrive() {
+  const t = S.meet; if (t && !t.here && !t.past && ahead(t) < -.5) { t.past = 1; say('You passed the meeting point.'); alertBoard('flag_circle', `${t.nm}, ${where(ahead(t))}`, 'You passed the meeting point', `<button class="big" data-a="closeCard">I’ll turn back</button>`, `<button class="big o" data-a="nomeet">Cancel it</button>`) }
+  if (!t || t.here || ahead(t) > .02 || ahead(t) < -.5 || $('.may') || $('.sheet')) return;
+  S.hold = 1; flow(); beep(740, 2); say('You are at the meeting point.'); const here = {}; S.crew.forEach((r, i) => { if (r.k > 0) { here[r.n] = 1; r.k = .03 * (i + 1) } }); pack();
+  const m = ['', 'crew', 'groups'], draw = still => { const all = S.crew.every(r => here[r.n] || r.off); board(m, t.nm, all ? 'Everyone is here' : 'Waiting for the group', `<div class="acks">${S.crew.map(r => `<span>${ini(r.n, r.c)}${S.crew.length > 3 ? '' : esc(r.n)}${ic(r.off ? 'wifi_off' : here[r.n] ? 'check_circle' : 'more_horiz')}</span>`).join('')}</div><div class="two" style="grid-template-columns:1fr"><button class="big" data-a="rideon">Ride on</button></div>`, still) }; held = () => draw(); rest(); S.crew.filter(r => !here[r.n] && !r.off).forEach((r, i, l) => later(() => { if (!S.hold) return; here[r.n] = 1; r.k = -.03 * (i + 1); r.lag = 0; pack(); if (card.f === held) draw(1); if (i === l.length - 1) say('Everyone is here.', 0) }, 2600 + i * 1600))
+}
+// your own signal: never needs a tap
+function dropNet(sec = 14) {
+  if (S.net) return; S.net = Date.now(); S.queue = 0; hud(); mic(); const t0 = S.net; later(() => { if (S.net !== t0) return; beep(440); say('Signal lost. Reconnecting by itself.'); toast('Signal lost. Reconnecting by itself') }, 6000);
+  later(() => { const s = Math.round((Date.now() - S.net) / 1000), n = S.queue, w = S.crew.find(r => !r.off); S.net = 0; S.queue = 0; if (S.v !== 'ride') return; hud(); mic(); if (S.may && S.may.sent) return S.may.sent(); if (S.may) return; if (s < 6 && !n) return; beep(880, 2);
+    const sent = n ? `${n} of your messages ${n > 1 ? 'were' : 'was'} just sent.` : ''; if (s < 6) return toast(sent); if (w) S.log.push({ who: w.n, m: find('slow'), t: stamp() }); say('You are back.' + (w ? ` You missed one message. ${w.n}: slow down.` : ''));
+    if ($('.may') || $('.sheet')) return toast('Back with the group'); show(() => board(['', 'crew', 'wifi'], `Reconnected in ${s} seconds`, w ? 'You missed 1 message' : 'You are back', `${para([w ? esc(w.n) + ': Slow down' : '', sent].filter(Boolean).join('<br>'))}<div class="two" style="grid-template-columns:1fr"><button class="big" data-a="closeCard">OK</button></div>`), 1, 9000) }, sec * 1000)
+}
+const hud = () => { if (S.v === 'ride') { $('#hud').innerHTML = HUD.ride(); tick() } };
+// pocket mode: black, locked, still talking
+function pocket() {
+  if (!S.pk) { S.pk = 1; closeCard(); closeSheet(); $('#phone').classList.add('pk'); say('Screen locked. The group can still hear you.'); $('#pk').innerHTML = `<div class="pkt"><b id="pkc"></b><span id="pks"></span></div><div class="pkg" id="pkg"></div><div class="pkb"><button id="unl" class="hb plain">${ic('lock_open')}<span>Hold to unlock</span></button><button id="may2" class="hb redb" aria-label="Mayday. Press and hold for two seconds"><span>Mayday</span><em>hold 2 sec</em></button></div>` }
+  const l = line(), i = l.findIndex(r => r.me), f = l[i + 1], b = l[i - 1], x = chip(), set = (q, h) => { const e = $(q); if (e && e._h !== h) e.innerHTML = e._h = h };
+  set('#pkc', new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })); set('#pks', S.net ? 'Reconnecting by itself' : S.call ? 'On a call' : `Connected. ${opt.mic === 'open' ? (S.muted ? 'You are muted' : 'Mic is on') : 'Hold to talk'}`);
+  set('#pkg', [[f, 'In front'], [b, 'Behind']].map(p => `<div><small>${p[1]}</small><b>${p[0] ? (gone(p[0]) ? 'No signal' : dist(p[0].k)) : 'Nobody'}</b><span>${p[0] ? esc(p[0].n) : ''}</span></div>`).join('') + (x ? `<div class="w"><small>${x[4] === 'Meet' ? 'Meeting point' : x[2]}</small><b>${x[5]}</b></div>` : ''))
+}
+const unlock = () => { S.pk = 0; $('#phone').classList.remove('pk'); $('#pk').innerHTML = ''; pack() };
+// the ride is saved all the time, so closing the app never loses it
+const saveLive = () => store.set('live', { at: Date.now(), ...Object.fromEntries(['name', 'code', 'crew', 'start', 'log', 'host', 'cap', 'sweep', 'dest', 'pos', 'pos0', 'muted', 'hear', 'meet'].map(k => [k, S[k]])) });
+const live = () => { const l = store.get('live', null); return l && Date.now() - l.at < 432e5 && l.crew ? l : null };
+let cr;
+function crash() {
+  if (card && !card.home) cq.push(card); if (S.pk) unlock(); closeCard(); closeSheet(); S.down = 1; flow(); let n = parseInt(opt.wait); clearInterval(cr); beep(1000, 3); say('Are you OK? Tap the screen, or say, I am OK.', 3);
+  $('#layer').innerHTML = `<div class="may crash" role="alertdialog" aria-label="Crash check" tabindex="-1"><div class="cd"><span id="cn">${n}</span></div><div class="g"><h1>Are you OK?</h1><p class="hd">It looks like you fell. Your group gets a mayday at zero. If you ride on, this stops by itself.</p></div><div class="g"><button class="big" data-a="fine">${ic('thumb_up')}I’m OK</button><button class="big o" data-a="helpnow">Get help now</button></div></div>`; $('.may').focus();
+  cr = setInterval(() => { const e = $('#cn'); if (!e) return clearInterval(cr); e.textContent = --n; if (n < 6) beep(1000); if (n < 1) { clearInterval(cr); mayday('You', 1) } }, 1000)
+}
+const alertBoard = (icon, over, title, yes, no, ms = 14000) => { beep(620, 2); show(() => board(['', 'crew', icon], over, title, `<div class="two">${yes}${no}</div>`), 1, ms) };
+function ask(r) { S.ask = r; say(r.n + ' wants to join.'); alertBoard('person_add', 'Wants to join your ride', r.n, `<button class="big" data-a="letin">Let in</button>`, `<button class="big o" data-a="refuse">No</button>`, 25000) }
+function join(r) { S.crew.push({ ...r }); pack(); ride(r.n)?.classList.add('in'); beep(740); toast(r.n + ' joined. ' + say2(S.crew.length + 1) + ' now') }
+function mayday(who, auto) {
+  if (card && !card.home) cq.push(card); if (S.pk) unlock(); clearInterval(cr); closeCard(); closeSheet(); $('#toast').innerHTML = ''; S.log.push({ who, may: 1, t: stamp() }); beep(1200, 5); const mine = who === 'You', r = S.crew.find(x => x.n === who); say(mine ? (S.net ? 'No signal. Mayday will keep trying until it gets through.' : 'Mayday sent to your group.') : 'Mayday. Mayday. ' + who + ' needs help.', 3);
+  const off = mine && S.net, others = S.crew.filter(x => x !== r), st = {}, li = (a, b) => `<li><span>${a}</span><span>${b}</span></li>`;
+  const list = () => others.map(o => li(esc(o.n), st[o.n] || ((off && S.net) || gone(o) ? 'Waiting for signal' : 'Alerting…'))).join('') + (mine && me.b ? li('Blood group shared', me.b) : '') + (mine && me.ep ? li(esc(me.en || 'Emergency contact'), off && S.net ? 'Waiting for signal' : 'Texted your location') : '') + (mine ? '' : li('You', st.me || 'Not answered'));
+  $('#layer').innerHTML = `<div class="may" role="alertdialog" aria-label="Mayday" tabindex="-1"><div class="sos"><b>SOS</b></div><div class="g"><h1>${off ? 'Sending mayday' : mine ? 'Mayday sent' : 'Mayday'}</h1><p class="hd">${off ? (S.crew.some(o => !o.off && Math.abs(o.k) <= LINK) ? 'No signal here. Trying to pass it on through a rider close to you.' : 'No signal here. BRC keeps trying, and any BRC rider who comes close will carry it. If you can, move to open ground.') : mine ? (auto ? 'You didn’t answer, so your group has been alerted. They can see where you are.' : 'Your group has been alerted and can see where you are.') : `${esc(who)} needs help, ${where(r.k)}.`}</p><ul>${list()}</ul></div><div class="g bt">${mine ? '' : `<button class="big wht fw" data-a="coming">${ic('two_wheeler')}I’m coming</button><button class="big o" data-a="seemap:${esc(who)}">${ic('map')}Show map</button>`}<a class="big ${mine ? 'wht fw' : 'o'}" style="${mine ? '' : 'color:#fff'}" href="tel:112">${ic('call')}Call 112</a><button class="big fw ${mine ? 'o' : ''}" style="${mine ? '' : 'box-shadow:none'}" data-a="endMay:${mine ? 1 : ''}">${mine ? 'I’m OK, cancel mayday' : 'Close alert'}</button></div></div>`;
+  const by1 = off && S.crew.find(o => !o.off && Math.abs(o.k) <= LINK); if (by1) later(() => { if (S.net && S.may && S.may.sent) S.may.sent(by1.n) }, 4000);
+  S.may = { set: (k, v) => { st[k] = v; const u = $('.may ul'); if (u) u.innerHTML = list() } }; $('.may').focus(); const go2 = () => others.filter(o => !gone(o)).forEach((o, i) => later(() => S.may && S.may.set(o.n, 'On the way'), 1500 + i * 1100)); if (!off) go2(); else S.may.sent = via => { S.may.sent = 0; const h = $('.may h1'), p = $('.may .hd'), u = $('.may ul'); if (!h) return; h.textContent = 'Mayday sent'; p.textContent = (via ? `${via}’s phone was close enough to pass it on. ` : 'You have signal again. ') + 'Your group has been alerted and can see where you are.'; if (via) for (const o of S.crew) st[o.n] = o.n === via ? 'On the way' : 'Alerting…'; u.innerHTML = list(); beep(1200, 3); say('Mayday sent to your group.', 3); go2() }
+}
+
+// sheets
+let back, editing = false; const closeSheet = () => { if ($('.sheet')) { $('#layer').innerHTML = ''; editing = false; back?.isConnected && back.focus() } };
+const DEMO = [['Talking', [['talk:Arjun', 'graphic_eq', 'Arjun talks'], ['in:Priya:fuel', 'local_gas_station', 'Priya needs fuel'], ['pm:Priya:wait', 'lock', 'Priya messages only you'], ['voice', 'mic', 'You say “Hey buddy, water break”'], ['unsure', 'hearing', 'Wind makes your command unclear'], ['ring', 'call', 'Someone phones you']]],
+['On the road', [['near', 'speed_camera', 'Saved speed camera ahead'], ['in:Arjun:cop', 'local_police', 'Arjun marks cops'], ['meetgo', 'groups', 'Reach a meeting point'], ['pass:Priya', 'swap_horiz', 'Priya overtakes you'], ['in:Arjun:cow', 'pets', 'Arjun warns of an animal'], ['in:Arjun:rain', 'rainy', 'It starts to rain'], ['fuelme', 'local_gas_station', 'Your fuel reminder'], ['more', 'person_add', 'Someone asks to join']]],
+['Safety', [['crash', 'personal_injury', 'You fall off your bike'], ['fell', 'phonelink_erase', 'Priya’s phone falls off'], ['halt', 'pan_tool', 'Priya stops alone'], ['lag', 'social_distance', 'Priya falls behind'], ['may:Priya', 'sos', 'Priya sends mayday']]],
+['Signal and phone', [['drop:4', 'signal_cellular_connected_no_internet_0_bar', 'A 4 second signal gap'], ['drop:14', 'signal_disconnected', 'You lose signal, then return'], ['signal', 'cell_tower', 'No network, riders close by'], ['lose', 'wifi_off', 'Priya goes out of range'], ['hot', 'device_thermostat', 'Your phone gets hot'], ['low', 'battery_alert', 'Priya’s phone is dying'], ['sky', 'routine', 'Change time of day']]]];
+const demoList = () => DEMO.map(g => `<h3>${g[0]}</h3>${g[1].map(d => `<button data-a="demo:${d[0]}">${ic(d[1])}${d[2]}</button>`).join('')}`).join('');
+const heard = () => S.crew.find(r => r.n === S.to);
+const X = `<button class="ib" data-a="closeSheet" aria-label="Close">${ic('close')}</button>`;
+const SH = {
+  all: () => `<div class="bar"><h2>${editing ? 'Pick your 6' : 'Send to everyone'}</h2><button class="big ${editing ? 'yel' : 'plain'}" data-a="edit">${editing ? 'Save' : 'Edit'}</button>${X}</div>${opt.voice && !editing ? `<p class="note" >Hands on the bars? Say “Hey buddy” and the name of a sign.</p>` : ''}${Object.keys(GROUPS).map(g => { const l = all().filter(m => m[1] === g && !(editing && g === 'spot')); return l.length ? `<h3>${GROUPS[g]}</h3><div class="quick">${l.map(m => tile(m, editing)).join('')}</div>` : '' }).join('')}<label class="f">Make your own sign<span style="display:flex;gap:8px"><input id="om" maxlength="22" autocomplete="off" placeholder="Stop at the bridge"><button class="big wht" style="width:76px;min-height:48px" data-a="addOwn">Add</button></span></label>`,
+  rider: () => {
+    const r = heard(), live = S.v === 'ride', rl = S.cap === r.n ? 'Captain. ' : S.sweep === r.n ? 'Sweep. ' : '';
+    return `<div class="bar"><div class="priv" style="flex:1">${ini(r.n, r.c)}<div><h2>${esc(r.n)}${live ? ', ' + where(r.k) : ''}</h2><p>${live ? `${ic('lock')}Only ${esc(r.n)} hears this` : 'Ready to ride'}</p></div></div>${X}</div><p class="note" >${rl}${r.off ? `Last seen ${clock(Date.now() - (r.seen || Date.now()))} ago. ` : ''}Phone battery ${r.bat}%</p>${live ? ['crew', 'stop', 'spot', 'haz', 'urg', 'own'].map(k => { const t = all().filter(m => m[1] === k).map(m => only(m[0])); return t.length ? `<h3>${k === 'crew' ? 'Quick words' : GROUPS[k]}</h3><div class="quick">${t.map(m => tile(m).replace('data-a="send:', 'data-a="tell:')).join('')}</div>` : '' }).join('') : ''}${S.host ? `<button class="big plain" data-a="kick:${esc(r.n)}">Remove from ride</button>` : ''}` },
+  plan: () => {
+    const names = ['You', ...S.crew.map(r => r.n)], d = DEST[S.dest], sel = (k, label, o, note) => `<label class="f">${label}<select id="p-${k}" data-plan="${k}">${o.map(x => `<option value="${esc(x[0])}" ${S[k] === x[0] ? 'selected' : ''}>${esc(x[1])}</option>`).join('')}</select><span class="note">${note}</span></label>`, mins = Math.round(left() / 50 * 60);
+    const row = (i, b, t) => `<div class="row">${ic(i)}<span class="g"><b>${esc(b)}</b><small>${t}</small></span></div>`;
+    return `<div class="bar"><h2>Ride plan</h2>${X}</div>${d ? `<div class="facts"><div><b>${far(S.v === 'ride' ? left() : d[1])}</b>to go</div><div><b>${mins > 59 ? (mins / 60 | 0) + ' h ' + mins % 60 : mins} min</b>at 50 km/h</div></div>` : ''}${S.host ? sel('dest', 'Where are we going?', [['', 'Just riding'], ...Object.entries(DEST).map(([k, v]) => [k, v[0]])], 'Sample places. The real app will search the map.') + sel('cap', 'Captain', names.map(n => [n, n]), 'Leads the ride and sets the pace.') + sel('sweep', 'Sweep', [['', 'Whoever is last'], ...names.map(n => [n, n])], 'Rides last, so nobody is left behind.') + `<button class="big yel" data-a="closeSheet">Done</button>` : `<div>${row('sports_score', d ? d[0] : 'Just riding', 'Where the group is going')}${row('flag', S.cap, 'Captain, leads the ride')}${row('shield', S.sweep || 'Whoever is last', 'Sweep, rides last')}</div>`}` },
+  spot: () => { const s = spots.find(s => s.key === S.spot), m = find(s.id), d = ahead(s); return `<div class="bar"><div class="priv" style="flex:1"><span style="font-size:42px;display:flex" class="bigs">${sign(m)}</span><div><h2>${m[3]}${S.v === 'ride' ? ', ' + (Math.abs(d) < .02 ? 'right here' : where(d)) : ''}</h2></div></div>${X}</div><p class="note">${by(s)}. ${s.to ? `Only you and ${esc(s.to)} see it.` : s.id === 'cam' ? 'Stays on the map until someone removes it.' : 'Disappears 2 hours after someone last saw them.'}</p><button class="big plain" data-a="gone:${s.key}">Not there any more</button>` },
+  spots: () => `<div class="bar"><h2>Saved places</h2>${X}</div>${spots.length ? `<div>${spots.map(s => `<div class="row">${sign(find(s.id))}<span class="g"><b>${find(s.id)[3]}</b><small>${by(s)}</small></span><button class="ib" data-a="drop:${s.key}" aria-label="Remove ${find(s.id)[3]}">${ic('delete')}</button></div>`).join('')}</div>` : '<p class="note">Nothing saved yet. Tap Speed camera or Cops while riding to save the place.</p>'}`,
+  check: () => `<div class="bar"><h2>Ready to ride?</h2>${X}</div><h3>Your phone</h3><div class="ready">${[['headset_mic', 'Helmet sound', 'Tap test. You should hear it in your helmet', 1], ['battery_full', 'Battery 82%', 'Enough for about 5 hours of riding'], ['task_alt', 'BRC keeps running', 'Battery limits are off, so the phone won’t stop it']].map(x => `<div class="row">${ic(x[0])}<span class="g"><b>${x[1]}</b><small>${x[2]}</small></span>${x[3] ? '<button class="big plain tst" data-a="soundtest">Test</button>' : `<span class="i ok">check_circle</span>`}</div>`).join('')}</div><h3>Your bike</h3><div class="chk">${[['local_gas_station', 'Enough fuel'], ['tire_repair', 'Tyres have air'], ['lightbulb', 'Lights work'], ['sports_motorsports', 'Helmet strapped'], ['badge', 'Licence and papers']].map(x => `<div>${ic(x[0])}${x[1]}</div>`).join('')}</div><button class="big yel" data-a="begin">All good, let’s ride</button><p class="note">Phone results are samples in this preview. Your location is shared with this group only, and only until you leave the ride.${opt.pub ? ' Cameras and cops you mark are shared with all BRC riders, without your name.' : ''}</p>`,
+  riders: () => `<div class="bar"><h2>${say2(S.crew.length + 1)}</h2><button class="big yel" data-a="sheet:qr">${ic('person_add')}Invite</button>${X}</div><div class="f"><span>Whose voice do you want to hear?</span><div class="seg">${[['all', 'Everyone'], ['cap', 'Captain'], ['signs', 'Nobody']].map(h => `<button data-a="hear:${h[0]}" aria-pressed="${S.hear === h[0]}">${h[1]}</button>`).join('')}</div><p class="note">Signs, warnings and mayday always come through.</p></div><div>${line().reverse().filter(r => !r.me).map(r => { const v = vol(r.n); return `<div class="row vr"><button class="g who" data-a="rider:${esc(r.n)}" aria-label="Message only ${esc(r.n)}">${ini(r.n, r.c)}<span><b>${esc(r.n)}</b><small>${r.far ? 'Out of reach' : r.off ? 'No signal' : where(r.k)}</small></span></button><button class="ib" data-a="vol:${esc(r.n)}:-1" aria-label="${esc(r.n)} quieter">${ic(v ? 'volume_down' : 'volume_off')}</button><span class="vb" role="img" aria-label="Volume ${v} of 5">${[1, 2, 3, 4, 5].map(n => `<i class="${n <= v ? 'on' : ''}"></i>`).join('')}</span><button class="ib" data-a="vol:${esc(r.n)}:1" aria-label="${esc(r.n)} louder">${ic('volume_up')}</button></div>` }).join('') || '<p class="note">You are riding alone. Invite someone to talk.</p>'}</div><button class="big plain" data-a="sheet:log">${ic('forum')}Message history</button>${opt.glove ? `<button class="big plain" data-a="sheet:leave">${ic('logout')}Leave ride</button>` : ''}`,
+  meet: () => S.meet ? `<div class="bar"><h2>${esc(S.meet.nm)}, ${where(ahead(S.meet))}</h2>${X}</div><p class="note">Your group is meeting here. BRC tells you when everyone has arrived.</p><button class="big plain" data-a="nomeet">Cancel meeting point</button>` : `<div class="bar"><h2>Where should everyone meet?</h2>${X}</div><div>${MAP.next(S.pos).slice(0, 4).map((p, i) => `<button class="row" data-a="meetAt:${i}">${ic(p.icon)}<span class="g"><b>Next ${PLACE[p.icon]}</b><small>${far(p.d)} ahead</small></span>${ic('chevron_right')}</button>`).join('')}<button class="row" data-a="meetAt:here">${ic('person_pin_circle')}<span class="g"><b>Where I am now</b><small>For when you have already stopped</small></span>${ic('chevron_right')}</button></div>`,
+  log: () => `<div class="bar"><h2>The ride so far</h2>${X}</div>${story()}`,
+  qr: () => `<div class="bar"><h2>Join ${esc(S.name)}</h2>${X}</div>${qr()}<p style="text-align:center;font-weight:700">Or type the code ${S.code}</p><p class="note" style="text-align:center">${S.v === 'ride' && S.host ? 'They can join while you ride. You say yes first. ' : ''}The code stops working when this ride ends.</p><button class="big yel" data-a="copy">${ic('content_copy')}Copy invite</button>`,
+  name: () => `<div class="bar"><h2>Name this ride</h2>${X}</div><label class="f">Ride name<input id="rn" maxlength="20" autocomplete="off" value="${esc(S.name)}"></label><button class="big yel" data-a="rename">Save</button>`,
+  leave: () => `<div class="bar"><h2>Leave this ride?</h2></div><p>You will stop hearing the group. You can join again with code <b>${S.code}</b>.</p><button class="big redb" data-a="end">Leave ride</button><button class="big plain" data-a="closeSheet">Stay</button>`,
+  demo: () => `<div class="bar"><h2>Try what can happen</h2>${X}</div><p class="note">Sample riders. Voice is acted out in this preview, not a real call.</p><div class="list">${demoList()}</div>`
+};
+function sheet(n, keep) { $('#toast').innerHTML = ''; if (!keep) { back = document.activeElement; editing = false } const y = keep ? $('.sheet')?.scrollTop : 0; $('#layer').innerHTML = `<div class="shade" data-shade><div class="sheet" role="dialog" aria-modal="true" tabindex="-1" ${keep ? 'style="animation:none"' : ''}>${SH[n]()}</div></div>`; $('.sheet').scrollTop = y || 0; if (!keep) $('.sheet').focus({ preventScroll: true }) }
+
+function startRide() { quiet(); S.start = Date.now(); S.log = []; S.brk = 0; S.pos0 = S.pos; S.sos = ''; S.seen = {}; S.meet = null; S.hold = 0; S.net = 0; S.call = ''; S.down = 0; cq = []; S.hear = 'all'; S.zoom = 0; S.view = 'road'; S.wide = false; S.muted = false; S.direct = opt.link.startsWith('Direct'); go('ride'); beep(600, 2); later(() => talk('Arjun'), 2500); later(() => talk('Priya'), 7000) }
+function lobby(crew, arrive) { quiet(); S.crew = crew.map(r => ({ ...r })); go('lobby'); arrive.forEach((r, i) => later(() => { if (S.v !== 'lobby' || S.crew.some(c => c.n === r.n)) return; S.crew.push({ ...r, fresh: 1 }); $('#view').innerHTML = V.lobby(); pack(); beep(740); say(r.n + ' joined', 0) }, 1200 + i * 1500)) }
+const editMe = () => { S.form = me ? { ...me } : { n: '', c: COL[0], b: '', t: 'classic' }; go('setup') };
+const reform = sel => { const s = $('.scroller').scrollTop; $('#view').innerHTML = V.setup(); $('.scroller').scrollTop = s; pack(); $(sel).focus({ preventScroll: true }) };
+const A = {
+  nav: v => { quiet(); go(v) }, editMe,
+  col: i => { S.form.c = COL[i]; reform(`[data-a="col:${i}"]`) }, type: k => { S.form.t = k; reform(`[data-a="type:${k}"]`) },
+  saveMe: () => { const n = S.form.n.trim(); if (!n) { toast('Add your name first'); $('#fn').focus(); return } me = { ...S.form, n }; store.set('me', me); go('home') },
+  make: () => { S.host = true; S.cap = 'You'; S.sweep = S.dest = ''; S.name = me.n + '’s ride'; S.code = String(1000 + Math.random() * 9000 | 0); lobby([], [ARJUN, PRIYA, KABIR, MORE[1]]) },
+  joinCode: () => { const c = $('#jc').value; if (!/^\d{4}$/.test(c)) { toast('Type all 4 digits'); $('#jc').focus(); return } S.code = c; S.name = 'Group ride'; S.host = false; S.cap = 'Arjun'; S.sweep = ''; S.dest = 'lake'; lobby([ARJUN], [PRIYA, KABIR]) },
+  joinNear: () => { S.code = '4827'; S.name = 'Sunday hill run'; S.host = false; S.cap = 'Arjun'; S.sweep = 'Priya'; S.dest = 'hill'; lobby([ARJUN, PRIYA], []) },
+  again: () => { S.host = true; S.cap = 'You'; S.sweep = S.dest = ''; const l = store.get('last', {}); S.name = l.name; S.code = l.code; lobby([], [ARJUN, PRIYA]) },
+  copy: () => { const t = `Join my ride on BRC. Code: ${S.code}`; (navigator.clipboard?.writeText(t) || Promise.reject()).then(() => toast('Invite copied'), () => toast('Tell them the code: ' + S.code)) },
+  rename: () => { S.name = $('#rn').value.trim() || S.name; closeSheet(); $('#hud').innerHTML = HUD.lobby() },
+  ride: () => opt.check ? sheet('check') : startRide(), begin: () => { closeSheet(); startRide() }, send, tell, closeCard, look, wide: () => { S.wide = !S.wide; S.zoom = 0; look('map') },
+  rider: n => { if (!S.crew.some(r => r.n === n)) return; closeCard(); S.to = n; sheet('rider') },
+  reply: n => { closeCard(); toast(n + ' knows you said OK') },
+  seemap: n => { S.sos = n; A.endMay(); look('map'); toast(n + ' is marked in red') },
+  ridenow: () => { S.brk = 0; prop(); flow() },
+  undo: id => { const e = S.log.find(e => e.id == id); S.log = S.log.filter(x => x !== e); if (S.net && S.queue) S.queue--; if (e?.m[0] === 'five') A.ridenow(); if (e?.sp) unmark(e.sp); $('#plant').innerHTML = ''; closeCard(); say('Cancelled.', 0); toast(e?.to ? e.to + ' knows it’s cancelled' : 'Your group knows it’s cancelled') },
+  ack: id => { closeCard(); if (id === 'five') startBreak(); toast('Group knows you said OK') }, nack: () => { closeCard(); toast('Group knows you can’t stop yet') },
+  slowall: n => { send('slow'); const r = S.crew.find(x => x.n === n); later(() => { if (!r) return; r.k = -.4; r.lag = 0; if (S.v === 'ride') { pack(); toast(n + ' has caught up') } }, 7500) },
+  coming: () => { S.may.set('me', 'On the way'); $('[data-a=coming]').remove(); $('.may').focus(); say('Your group knows you are coming.') },
+  fine: () => { clearInterval(cr); $('#layer').innerHTML = ''; S.down = 0; flow(); setTimeout(rest, 300); say('Good. No alert was sent.'); toast('Good. No alert was sent') }, helpnow: () => { clearInterval(cr); mayday('You') },
+  letin: () => { closeCard(); if (S.ask) join(S.ask); S.ask = null }, refuse: () => { closeCard(); toast(S.ask.n + ' was not let in'); S.ask = null },
+  kick: n => { const b = $('[data-a^=kick]'); if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Tap again to remove ' + n; b.classList.replace('plain', 'redb'); return } S.crew = S.crew.filter(r => r.n !== n); if (S.cap === n) S.cap = 'You'; if (S.sweep === n) S.sweep = ''; closeSheet(); if (S.v === 'lobby') $('#view').innerHTML = V.lobby(); pack(); toast(n + ' can’t hear or see the group now') },
+  endMay: mine => { clearInterval(cr); S.may = null; $('#layer').innerHTML = ''; S.down = 0; flow(); setTimeout(rest, 300); toast(mine ? 'Your group knows you’re OK' : 'Alert closed') },
+  pocket, meetAt, rejoin: () => { const l = live(); if (!l) return go('home'); quiet(); for (const r of l.crew) r.c = fixCol(r.c); Object.assign(S, l, { v: 'ride', brk: 0, seen: {}, sos: '', view: 'road', net: 0, call: '', hold: 0, down: 0 }); go('ride'); say('You are back in the ride.'); toast('You are back with the group') },
+  nomeet: () => { S.meet = null; S.hold = 0; closeSheet(); closeCard(); flow(); trip(); chart(); toast('Meeting point cancelled for everyone') },
+  rideon: () => { S.meet = null; S.hold = 0; closeCard(); flow(); trip(); chart(); say('Everyone, ride on.') },
+  hear: h => { S.hear = h; for (const e of $$('.pack .talk')) e.classList.remove('talk'); sheet('riders', 1); tick(); $(`[data-a="hear:${h}"]`).focus({ preventScroll: true }) },
+  vol: (n, d) => { vols[n] = Math.max(0, Math.min(5, vol(n) + +d)); store.set('vol', vols); pack(); sheet('riders', 1); $(`[data-a="vol:${n}:${d}"]`).focus({ preventScroll: true }) },
+  zoom: f => { S.zoom = +f ? Math.max(.12, Math.min(3, (MAP.draw.z || 1) * f)) : 0; chart() },
+  soundtest: () => { const b = $('.tst'); if (b.dataset.ok) { b.outerHTML = '<span class="i ok">check_circle</span>'; return } beep(660, 2); const was = opt.speak; opt.speak = true; say('This is BRC. If you hear this in your helmet, you are ready.'); opt.speak = was; b.dataset.ok = 1; b.textContent = 'Heard it' },
+  fellok: () => { S.fell = 0; closeCard(); toast('Good. No mayday was sent') }, askok: n => { S.fell = 0; S.to = n; closeCard(); tell('roll') },
+  pick: () => { closeCard(); if (!opt.calls) return toast('The group can hear your call. Change it in Settings'); S.call = 'Home'; hud(); mic(); callCard() },
+  hang: () => { S.call = ''; closeCard(); hud(); mic(); say('Back with the group.'); toast(S.muted ? 'Back with the group. You are still muted' : 'Back with the group') },
+  wipe: () => { const b = $('[data-a=wipe]'); if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Tap again to delete everything'; b.classList.replace('plain', 'redb'); return } ['me', 'fav', 'own', 'opt', 'last', 'live', 'vol', 'spots'].forEach(store.del); location.reload() },
+  spot: k => { if (!spots.some(s => s.key === k)) return; closeCard(); S.spot = k; sheet('spot') },
+  still: k => { const s = spots.find(s => s.key === k); if (s) { s.at = Date.now(); keepSpots() } closeCard(); toast('Thanks. Other riders will still be warned') },
+  gone: k => { closeSheet(); closeCard(); unmark(k); toast('Removed. Nobody will be warned here now') }, drop: k => { unmark(k); sheet('spots', 1) },
+  sheet: n => sheet(n), closeSheet,
+  edit: () => { if (editing && fav.length !== 6) { toast(`Pick ${6 - fav.length} more`); return } editing = !editing; if (!editing) { store.set('fav', fav); $('#view').innerHTML = V.ride(); mic() } sheet('all', 1) },
+  fav: id => { if (fav.includes(id)) fav = fav.filter(f => f !== id); else if (fav.length < 6) fav.push(id); else { toast('Tap one to remove it first. 6 fit on the ride screen'); return } sheet('all', 1); $(`[data-a="fav:${id}"]`).focus({ preventScroll: true }) },
+  addOwn: () => { const t = $('#om').value.trim(); if (!t) { $('#om').focus(); return } own.push({ id: 'o' + Date.now(), t }); store.set('own', own); const e = editing; sheet('all', 1); editing = e; toast('Added. Tap it to send') },
+  end: () => { quiet(); closeSheet(); closeCard(); S.brk = 0; S.took = Date.now() - S.start; store.set('last', { name: S.name, code: S.code }); store.del('live'); S.meet = null; S.hold = 0; S.net = 0; S.call = ''; go('done') },
+  micmode: m => { opt.mic = m; store.set('opt', opt); $$('.seg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.a === 'micmode:' + m)); $('#micNote').textContent = micNote() },
+  tog: k => { opt[k] = !opt[k]; store.set('opt', opt); $(`[data-a="tog:${k}"]`).setAttribute('aria-checked', opt[k]) },
+  demo: (k, a, b) => {
+    if (k === 'sky') { S.phase = PHASES[(PHASES.indexOf(document.body.dataset.p) + 1) % 4]; phase(); return }
+    if (k === 'more' && S.v === 'lobby') { const r = [ARJUN, PRIYA, ...MORE].find(m => !S.crew.some(c => c.n === m.n)); if (!r) return toast('All 8 sample riders are here'); S.crew.push({ ...r, fresh: 1 }); $('#view').innerHTML = V.lobby(); pack(); beep(740); return }
+    closeSheet(); if (S.pk) unlock(); if ($('.may')) A.endMay(); me ??= { n: 'Rider', c: COL[0], b: '', t: 'classic' };
+    if (S.v !== 'ride') { S.name = S.name || 'Sunday hill run'; S.crew = [{ ...ARJUN }, { ...PRIYA }]; S.host = true; S.cap = 'You'; S.sweep = 'Priya'; S.dest = 'hill'; startRide(); quiet() }
+    for (const r of [ARJUN, PRIYA]) if (!S.crew.some(x => x.n === r.n)) { S.crew.push({ ...r }); pack() }
+    if (S.net && /^(talk|in|pm|may|lag|halt|fell|low|more|pass|lose|signal)$/.test(k)) return toast('You have no signal. Wait a few seconds');
+    const p = S.crew.find(r => r.n === 'Priya'); if (k !== 'lose' && (a === 'Priya' || k === 'fell' || k === 'halt' || k === 'low' || k === 'lag' || k === 'pass') && p.off) { p.off = false; pack() }
+    if (k === 'talk') talk(a); if (k === 'in') incoming(a, b); if (k === 'may') mayday(a); if (k === 'lag') lagging('Priya');
+    if (k === 'signal') { S.direct = !S.direct; const ar = S.crew.find(r => r.n === 'Arjun'); if (S.direct && ar) ar.k = .12; hud(); pack(); const far = S.crew.filter(r => r.far).length, t = S.direct ? 'No mobile signal. Phones now reach only riders within 200 metres' + (far ? `. ${far} out of reach` : '') : 'Mobile signal is back'; toast(t); say(t) }
+    if (k === 'lose') { p.off = !p.off; p.seen = Date.now(); pack(); const t = p.off ? 'Priya is out of range. Reconnecting' : 'Priya is back' + (p.miss ? ` and got ${p.miss} missed message${p.miss > 1 ? 's' : ''}` : ''); if (!p.off) p.miss = 0; toast(t); say(t); beep(p.off ? 440 : 740) }
+    if (k === 'near') { if (!opt.spots) return toast('These warnings are off in Settings'); const s = mark('cam', 'a BRC rider', warn1() + .05).s; delete S.seen[s.key]; trip(); chart(); toast('Keep riding. The warning comes 25 seconds before') }
+    if (k === 'pm') whisper(a, b);
+    if (k === 'drop') dropNet(+a || 14);
+    if (k === 'fell') { S.fell = Date.now(); const f = S.fell; say('Check on Priya. The phone may have fallen off.', 2); show(() => board(['', 'crew', 'phonelink_erase'], 'Hard bump, then it lost the helmet', 'Priya’s phone fell off?', `${para('If nobody confirms, the mayday goes out after 30 seconds.')}<div class="two"><button class="big" data-a="fellok">Priya is OK</button><button class="big o" data-a="askok:Priya">Ask “You OK?”</button></div>`), 2, 29000); later(() => { if (S.fell === f && S.v === 'ride') { S.fell = 0; mayday('Priya') } }, 30000) }
+    if (k === 'halt') { p.k = -.6; pack(); if (!opt.lag) return; say('Priya has stopped.'); alertBoard('pan_tool', 'Not moving for 1 minute, ' + where(p.k), 'Priya has stopped', `<button class="big" data-a="askok:Priya">Ask “You OK?”</button>`, `<button class="big o" data-a="slowall:Priya">Slow down all</button>`) }
+    if (k === 'hot') { say('Your phone is hot.'); alertBoard('device_thermostat', 'Too much sun or charging', 'Your phone is hot', `<button class="big" data-a="pocket">Darken screen</button>`, `<button class="big o" data-a="closeCard">Not now</button>`) }
+    if (k === 'ring') { say('Phone call from home.'); alertBoard('call', 'Phone call', 'Home is calling', `<button class="big" data-a="pick">Answer</button>`, `<button class="big o" data-a="closeCard">Not now</button>`, 20000) }
+    if (k === 'meetgo') { const n = MAP.next(S.pos)[0]; S.meet = { p: (S.pos + .12) % MAP.len(), icon: n.icon, nm: PLACE[n.icon][0].toUpperCase() + PLACE[n.icon].slice(1) }; if (S.hold) A.rideon(); trip(); chart(); toast('Meeting point is 120 m ahead') }
+    if (k === 'pass') { p.lag = 0; p.k = p.k < 0 ? .1 : -.4; pack(); const t = p.k > 0 ? 'Priya passed you' : 'You passed Priya'; toast(t); say(t) }
+    if (k === 'more') { const r = MORE.find(m => !S.crew.some(c => c.n === m.n)); if (!r) return toast('All 8 sample riders are here'); S.host ? ask(r) : join(r) }
+    if (k === 'crash') opt.crash ? crash() : toast('Crash check is off in Settings');
+    if (k === 'voice' && !opt.voice) toast('Voice commands are off in Settings'); else if (k === 'voice') { toast('Heard “Hey buddy, water break”'); later(() => send('water'), 1100) }
+    if (k === 'unsure') { if (!opt.voice) return toast('Voice commands are off in Settings'); say('Did you say turn left, or turn right?', 2); show(() => board(['', 'crew', 'hearing'], 'Not sure what you said. Say it again or tap', 'Left or right?', `<div class="two"><button class="big" data-a="send:left">Turn left</button><button class="big o" data-a="send:right">Turn right</button></div>`), 2, 12000) }
+    if (k === 'fuelme') { say('Time to refuel?'); alertBoard('local_gas_station', 'You have ridden 150 km', 'Time to refuel?', `<button class="big" data-a="send:fuel">Tell the group</button>`, `<button class="big o" data-a="closeCard">Later</button>`) }
+    if (k === 'low') { p.bat = 9; say('Priya’s phone battery is low.'); alertBoard('battery_alert', 'May drop off the call soon', 'Priya’s phone is at 9%', `<button class="big" data-a="rider:Priya">Message Priya</button>`, `<button class="big o" data-a="closeCard">OK</button>`) }
+  }
+};
+function nearest(x, y) { let best, bd = 30; if ($('.sheet,.may') || S.pk) return; for (const e of $$('#card button')) { const r = e.getBoundingClientRect(), d = Math.hypot(Math.max(r.left - x, 0, x - r.right), Math.max(r.top - y, 0, y - r.bottom)); if (d < bd) { bd = d; best = e } } return best }
+document.addEventListener('click', e => { if (e.target.matches('[data-shade]')) return closeSheet(); const b = e.target.closest('[data-a]') || (S.v === 'ride' && e.detail && !e.target.closest('button,a,input,select,label') ? nearest(e.clientX, e.clientY) : null); if (!b) return; const [f, ...a] = b.dataset.a.split(':'); A[f](...a) });
+document.addEventListener('input', e => { const t = e.target; if (t.id === 'fn') S.form.n = t.value; if (t.id === 'fb') S.form.b = t.value; if (t.id === 'en') S.form.en = t.value; if (t.id === 'ep') S.form.ep = t.value; if (t.dataset.plan) { S[t.dataset.plan] = t.value; if (t.dataset.plan === 'dest') S.pos0 = S.pos; if (t.dataset.plan !== 'dest') pack(); trip(); sheet('plan', 1); $('#p-' + t.dataset.plan).focus() } if (t.id === 'jc') t.value = t.value.replace(/\D/g, ''); if (t.dataset.opt) { opt[t.dataset.opt] = t.value; store.set('opt', opt) } });
+
+// hold buttons: mayday needs one full second, mic is tap or hold
+let ht;
+const HOLD = { may: [1000, () => mayday('You'), 'Hold for 1 full second to send mayday'], may2: [2000, () => { unlock(); mayday('You') }, 'Hold for 2 full seconds to send mayday'], unl: [700, () => { unlock(); toast('Unlocked') }, 'Keep holding to unlock'] };
+function down(b) { const h = HOLD[b.id]; if (h) { b.style.setProperty('--hd', h[0] + 'ms'); b.classList.add('hold'); clearTimeout(ht); ht = setTimeout(() => { b.classList.remove('hold'); h[1]() }, h[0]) } if (b.id === 'mic' && !S.call) { if (opt.mic === 'ptt') S.ptt = true; else { S.muted = !S.muted; say(S.muted ? 'Muted' : 'Mic on') } beep(S.muted ? 500 : 900); mic() } }
+function up() { const b = $('.hb.hold'); if (b) { b.classList.remove('hold'); clearTimeout(ht); toast(HOLD[b.id][2]) } if (S.ptt) { S.ptt = false; mic() } }
+document.addEventListener('pointerdown', e => { const b = e.target.closest('.hb,#mic'); if (b) down(b) });
+for (const x of ['pointerup', 'pointercancel', 'blur']) addEventListener(x, up);
+document.addEventListener('contextmenu', e => { if (e.target.closest('.dock,#pk')) e.preventDefault() });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { const b = e.target.closest?.('.hb,#mic'); if (b) { e.preventDefault(); down(b) } if (e.key === 'Enter') ({ fn: A.saveMe, rn: A.rename, jc: A.joinCode, om: A.addOwn })[e.target.id]?.() } });
+document.addEventListener('keyup', e => { if (e.key === ' ' || e.key === 'Enter') up() });
+
+// your own version: main colour, signs and sky, from my-brc.js or the website's editor. all: also replace what this rider picked
+const custom = (d, all) => {
+  if (/^#[0-9a-f]{6}$/i.test(d.yel || '')) {
+    const n = parseInt(d.yel.slice(1), 16), dark = (n >> 16) * .3 + (n >> 8 & 255) * .59 + (n & 255) * .11 < 120, css = $('#mycss') || document.head.appendChild(Object.assign(document.createElement('style'), { id: 'mycss' }));
+    css.textContent = `:root{--yel:${d.yel}} .yel{color:${dark ? '#fff' : 'var(--ink)'}}`;
+  }
+  if (Array.isArray(d.msgs)) MSG.splice(0, MSG.length, ...d.msgs, ...MSG.filter(m => !d.msgs.some(x => x[0] === m[0])));
+  if (Array.isArray(d.fav) && (all || !store.get('fav', 0))) fav = d.fav.filter(find);
+  if (typeof d.glove === 'boolean' && (all || !store.get('opt', 0))) opt.glove = d.glove;
+  if (PHASES.includes(d.sky)) { S.phase = d.sky; phase() }
+};
+
+//REAL
+$('#land').innerHTML = ART.land(); $('#demo .list').innerHTML = demoList(); phase();
+const hot = window.claude?.hot; hot?.snapshot?.(() => ({ S: { ...S, may: 0, ptt: false } }));
+const boot = d => { if (d?.S) S = { ...S, ...d.S }; if (!me) editMe(); else go(d?.S && V[S.v] ? S.v : 'home') };
+hot?.ready ? hot.ready(boot) : boot(hot?.data);
+}

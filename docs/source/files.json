@@ -1,0 +1,92 @@
+[
+ {
+  "name": "Ride.kt",
+  "about": "Voice and messages between phones",
+  "lines": 386
+ },
+ {
+  "name": "Link.kt",
+  "about": "How phones find each other",
+  "lines": 196
+ },
+ {
+  "name": "Crash.kt",
+  "about": "Notices a fall and asks if you\u2019re OK",
+  "lines": 84
+ },
+ {
+  "name": "Ear.kt",
+  "about": "Listens for \u201cHey buddy\u201d",
+  "lines": 71
+ },
+ {
+  "name": "words.py",
+  "about": "Every phrase BRC understands",
+  "lines": 63
+ },
+ {
+  "name": "Cams.kt",
+  "about": "Remembers speed cameras and warns in time",
+  "lines": 119
+ },
+ {
+  "name": "CarLine.kt",
+  "about": "Makes the ride a phone call for a car",
+  "lines": 57
+ },
+ {
+  "name": "Where.kt",
+  "about": "Finds your location, only in a ride",
+  "lines": 43
+ },
+ {
+  "name": "Tiles.kt",
+  "about": "Fetches the free map",
+  "lines": 44
+ },
+ {
+  "name": "RideService.kt",
+  "about": "Keeps the ride going with the screen off",
+  "lines": 42
+ },
+ {
+  "name": "MainActivity.kt",
+  "about": "The app window",
+  "lines": 107
+ },
+ {
+  "name": "app.js",
+  "about": "Every screen, sign and button",
+  "lines": 469
+ },
+ {
+  "name": "real.js",
+  "about": "Connects the screens to real riders",
+  "lines": 181
+ },
+ {
+  "name": "place.js",
+  "about": "The live map and distances",
+  "lines": 169
+ },
+ {
+  "name": "art.js",
+  "about": "The bikes and the moving road",
+  "lines": 81
+ },
+ {
+  "name": "build.gradle.kts",
+  "about": "How the app is put together",
+  "lines": 60
+ },
+ {
+  "name": "README.md",
+  "about": "How to build your own version",
+  "lines": 21
+ },
+ {
+  "name": "LICENSE",
+  "about": "What you may do with it",
+  "lines": 21
+ }
+]

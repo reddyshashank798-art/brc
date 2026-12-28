@@ -1,0 +1,91 @@
+#!/usr/bin/env python3
+"""Puts the app's real screens and its source code into the website. Run it again after changing the app:  python3 build.py"""
+import json, re, shutil
+from pathlib import Path
+
+site = Path(__file__).resolve().parent
+root = site.parent
+app, android = root / 'brc-app', root / 'brc-android'
+
+def once(text, find, put):
+    assert text.count(find) == 1, f'expected once: {find}'
+    return text.replace(find, put)
+
+# 1. the app itself: the same steps as the Android build, plus the website's stand-in for the phone
+out = site / 'app'
+shutil.rmtree(out, ignore_errors=True)
+(out / 'fonts').mkdir(parents=True)
+real = once((android / 'real.js').read_text(), '//PLACE\n', (android / 'place.js').read_text())
+js = once((app / 'app.js').read_text(), '//REAL\n', real + (site / 'embed/hooks.js').read_text())
+(out / 'app.js').write_text(once(js, 'const hot = window.claude?.hot;', 'const hot = null; // these phones start in a ride, never from saved state\n'))
+for name in ('art.js', 'map.js'):
+    shutil.copy(app / name, out / name)
+shutil.copy(site / 'embed/native.js', out / 'native.js')
+for f in (android / 'fonts').glob('*.woff2'):
+    shutil.copy(f, out / 'fonts' / f.name)
+html = '\n'.join(l for l in (app / 'index.html').read_text().split('\n') if not re.search('fonts.googleapis.com|cdnjs.cloudflare.com|claude:search', l))
+css = '\n'.join(p.read_text() for p in (android / 'fonts/fonts.css', android / 'real.css', site / 'embed/embed.css'))
+html = once(html, '</head>', f'<style>\n{css}</style>\n</head>')
+html = once(html, '<script src="art.js">', '<script src="native.js"></script>\n<script src="art.js">')
+assert 'https://' not in html
+(out / 'index.html').write_text(html)
+
+# the list of signs, taken from the app so the website can never disagree with it
+signs = re.search(r'const MSG = (\[\n.*?\]\]);', (app / 'app.js').read_text(), re.S)[1]
+(out / 'signs.js').write_text('// made by build.py from app.js\nconst SIGNS = ' + signs + ';\n')
+
+# 2. the source code people can read on the site. Only files named here are copied: never the signing key
+kt = 'app/src/main/java/com/brc/buddy/'
+code = [
+    ('Ride.kt', android / kt / 'Ride.kt', 'Voice and messages between phones'),
+    ('Link.kt', android / kt / 'Link.kt', 'How phones find each other'),
+    ('Crash.kt', android / kt / 'Crash.kt', 'Notices a fall and asks if you’re OK'),
+    ('Ear.kt', android / kt / 'Ear.kt', 'Listens for “Hey buddy”'),
+    ('words.py', android / 'voice/words.py', 'Every phrase BRC understands'),
+    ('Cams.kt', android / kt / 'Cams.kt', 'Remembers speed cameras and warns in time'),
+    ('CarLine.kt', android / kt / 'CarLine.kt', 'Makes the ride a phone call for a car'),
+    ('Where.kt', android / kt / 'Where.kt', 'Finds your location, only in a ride'),
+    ('Tiles.kt', android / kt / 'Tiles.kt', 'Fetches the free map'),
+    ('RideService.kt', android / kt / 'RideService.kt', 'Keeps the ride going with the screen off'),
+    ('MainActivity.kt', android / kt / 'MainActivity.kt', 'The app window'),
+    ('app.js', app / 'app.js', 'Every screen, sign and button'),
+    ('real.js', android / 'real.js', 'Connects the screens to real riders'),
+    ('place.js', android / 'place.js', 'The live map and distances'),
+    ('art.js', app / 'art.js', 'The bikes and the moving road'),
+    ('build.gradle.kts', android / 'app/build.gradle.kts', 'How the app is put together'),
+    ('README.md', android / 'README.md', 'How to build your own version'),
+    ('LICENSE', root / 'LICENSE', 'What you may do with it'),
+]
+src = site / 'source'
+shutil.rmtree(src, ignore_errors=True)
+src.mkdir()
+listing = []
+for name, path, about in code:
+    text = path.read_text()
+    assert not re.search(r'storePassword\s*=\s*"|keyPassword\s*=\s*"|BEGIN [A-Z ]*PRIVATE|@gmail|/Users/', text), f'{name} holds something private'
+    (src / f'{name}.txt').write_text(text)
+    listing.append({'name': name, 'about': about, 'lines': text.count('\n')})
+(src / 'files.json').write_text(json.dumps(listing, indent=1))
+print('app and source copied:', ', '.join(f"{f['name']} {f['lines']}" for f in listing))
+
+# 3. the whole project as one file, for people who want to build it. The signing key is left out on purpose
+import zipfile
+skip = {'build', '.gradle', '.kotlin', 'brc.keystore', 'keystore.properties', 'local.properties', 'my-brc.js', '.DS_Store', 'sherpa-onnx-2.0.4.aar'}  # the last one is 42 MB; voice/README.txt says where to get it
+with zipfile.ZipFile(site / 'brc-source.zip', 'w', zipfile.ZIP_DEFLATED) as z:
+    z.write(root / 'LICENSE', 'brc/LICENSE')
+    for folder in (app, android):
+        for f in sorted(folder.rglob('*')):
+            if f.is_file() and not skip & set(f.relative_to(root).parts):
+                to = Path('brc') / f.relative_to(root)
+                # whoever builds their own BRC uses their own online service, not ours
+                if f.name == 'gradle.properties': z.writestr(str(to), re.sub(r'(?m)^brc\.online=.*$', 'brc.online=', f.read_text()))
+                else: z.write(f, to)
+    names = z.namelist()
+assert not [n for n in names if 'keystore' in n], 'the signing key must stay private'
+assert b'firebasedatabase.app' not in zipfile.ZipFile(site / 'brc-source.zip').read('brc/brc-android/gradle.properties'), 'our online address must stay out'
+apk = root / 'BRC-0.9.apk'
+for old in site.glob('BRC-*.apk'):
+    if old.name != apk.name: old.unlink()
+if apk.exists():
+    shutil.copy(apk, site / apk.name)
+print('project file:', len(names), 'files')
