@@ -14,7 +14,7 @@ for (const k of ['lag', 'calls', 'pub', 'home']) opt[k] = false;
 if (!['Automatic', 'Phone speaker'].includes(opt.out)) opt.out = 'Automatic';
 const sound = () => { N.sound(opt.out === 'Phone speaker', !!opt.low); N.musicFirst(opt.mic === 'music') }; // low is new in 0.9.2: before, talking always lowered the music
 const okc = c => /^#[0-9a-f]{6}$/i.test(c) ? c : COL[5], byId = i => S.crew.find(r => r.id === i), up = () => S.crew.filter(r => !r.off), rnd = () => Math.random().toString(36).slice(2, 10);
-const info = () => JSON.stringify({ n: me.n, c: me.c, y: me.t });
+const info = () => JSON.stringify({ n: me.n, c: me.c, y: me.t, v: me.v || '' });
 const tell1 = (to, o) => { const i = o.i ||= rnd(); N.say(to || '', JSON.stringify(o)); return i };
 // somebody who follows in a car: the ride is a phone call there, so the car's microphone, speakers and buttons work (CarLine.kt)
 const inCar = () => me?.t === 'car', CAR = '<span class="i"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="currentColor" style="display:block"><path d="M18.92 6C18.7 5.4 18.2 5 17.500 5h-11c-.7 0-1.200.4-1.420 1L3 12v8c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1h12v1c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-8zM6.500 16a1.500 1.500 0 1 1 0-3 1.500 1.500 0 0 1 0 3zm11 0a1.500 1.500 0 1 1 0-3 1.500 1.500 0 0 1 0 3zM5 11l1.500-4.500h11L19 11z"/></svg></span>';
@@ -26,7 +26,7 @@ Object.defineProperty(window, 'speechSynthesis', { value: { speak: u => { ut = u
 beep = (f = 880, n = 1) => { N.beep(f, n); try { navigator.vibrate(n > 2 ? [300, 100, 300, 100, 300] : 80) } catch {} };
 
 // riders
-const add = p => { let r = byId(p.id); if (!r) { r = { id: p.id, k: -(S.crew.length + 1) * .1, bat: 0, off: true, seen: 0 }; S.crew.push(r); r.fresh = 1 } r.n = p.n; r.c = okc(p.c); r.t = ART.TYPES[p.y] ? p.y : 'classic'; if (p.up !== undefined) r.off = !p.up; N.vol(r.id, vol(r.n)); return r };
+const add = p => { let r = byId(p.id); if (!r) { r = { id: p.id, k: -(S.crew.length + 1) * .1, bat: 0, off: true, seen: 0 }; S.crew.push(r); r.fresh = 1 } r.n = p.n; r.c = okc(p.c); r.t = ART.TYPES[p.y] ? p.y : 'classic'; r.v = AVA.read(p.v) ? p.v : ''; if (p.up !== undefined) r.off = !p.up; N.vol(r.id, vol(r.n)); return r };
 const redraw = () => { if (S.v === 'lobby') { $('#view').innerHTML = V.lobby(); pack() } else if (S.v === 'ride') { pack(); head() } if ($('.sheet [data-riders]')) sheet('riders', 1) };
 const head = () => { const c = $('#clk'); if (c) c.textContent = S.call ? 'On a call' : !S.crew.length ? 'Nobody else here yet' : !up().length ? 'Reconnecting' : (S.hear === 'signs' ? 'Voices off ' : 'Live ') + clock(Date.now() - S.start) };
 let ticked = 0; realTick = () => { ticked = Date.now(); head(); if (++beat % 5 === 0) saveLive(); if (beat % 5 === 0) for (const r of S.crew) if (r.off) { const e = $(`.pack [data-r="${CSS.escape(r.n)}"] small`); if (e) e.innerHTML = lost(r) } if (S.pk) pocket() };
@@ -198,7 +198,7 @@ const E = {
   got: e => { const x = sent[e.i], r = byId(e.id); if (x) { x.got[e.id] ||= 1; if (cur === x.id) drawSent(x, 1) } if (S.may?.mine && S.may.id === e.i && r) { if (!S.crew.some(o => S.may.st[o.id])) say('Mayday reached ' + r.n + '.', 3); S.may.st[e.id] ||= 'Alerted'; S.may.draw() } },
   call: e => { S.call = e.on ? 'Phone' : ''; hud(); mic(); tell1('', { k: 'call', soft: true, v: e.on ? 1 : 0 }); if (!e.on) { cq = cq.filter(x => x.ms !== 3600000); if ($('#card [data-a=goOn]')) closeCard() } if (!e.on && S.v === 'ride') { say('Back with the group.'); toast('Back with the group') } },
   refused: () => over('They did not let you in'), full: () => over('This ride is full. 8 riders is the most'), kicked: () => over('You were removed from this ride'), left: () => { if (S.v === 'ride') A.end(); else over('You left the ride') }, error: e => over(e.m),
-  back: () => { if ($('.may')) return; if ($('.sheet')) return closeSheet(); if (S.pk) return; if (S.v === 'ride') return sheet('leave'); if (S.v === 'home' || (S.v === 'setup' && !store.get('me', 0))) return N.min(); if (want) return A.stopJoin(); A.nav('home') },
+  back: () => { if ($('.may')) return; if ($('.sheet')) return closeSheet(); if (S.pk) return; if (S.v === 'ride') return sheet('leave'); if (S.v === 'home' || (S.v === 'setup' && !store.get('me', 0))) return N.min(); if (want) return A.stopJoin(); if (S.v === 'avatar') return A.avBack(); A.nav('home') },
   msg: e => { const r = byId(e.id), o = e.o; if (r && M[o.k]) M[o.k](r, o) }
 };
 const over = t => { N.leave(); want = null; clearTimeout(joinT); store.del('live'); S.crew = []; S.may = null; closeCard(); closeSheet(); go('home'); toast(t) }; A.perms = () => { closeSheet(); N.appSettings() };

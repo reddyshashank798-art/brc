@@ -12,7 +12,7 @@ android {
     compileSdk = 36
     buildToolsVersion = "36.0.0"
     defaultConfig {
-        applicationId = "com.brc.buddy"; minSdk = 26; targetSdk = 36; versionCode = (project.findProperty("brc.code") as String?)?.toInt() ?: 13; versionName = (project.findProperty("brc.name") as String?) ?: "0.9.4-beta"
+        applicationId = "com.brc.buddy"; minSdk = 26; targetSdk = 36; versionCode = (project.findProperty("brc.code") as String?)?.toInt() ?: 14; versionName = (project.findProperty("brc.name") as String?) ?: "0.9.5-beta"
         buildConfigField("String", "ONLINE", "\"$online\""); buildConfigField("String", "UPDATES", "\"$updates\"")
         // -Pbrc.small is only for newer 64-bit phones, -Pbrc.old only for older 32-bit ones; each file is about half the size
         ndk { abiFilters += if (project.hasProperty("brc.small")) listOf("arm64-v8a") else if (project.hasProperty("brc.old")) listOf("armeabi-v7a") else listOf("arm64-v8a", "armeabi-v7a") }
@@ -36,6 +36,7 @@ abstract class Screens : DefaultTask() {
     @get:InputFile abstract val js: RegularFileProperty
     @get:InputFile abstract val place: RegularFileProperty
     @get:InputFile abstract val coms: RegularFileProperty
+    @get:InputFile abstract val avatar: RegularFileProperty
     @get:InputFile abstract val css: RegularFileProperty
     @get:Optional @get:InputFile abstract val mine: RegularFileProperty
     @get:OutputDirectory abstract val out: DirectoryProperty
@@ -44,7 +45,7 @@ abstract class Screens : DefaultTask() {
         fun once(s: String, x: String, y: String): String { check(s.split(x).size == 2) { "expected once: $x" }; return s.replace(x, y) }
         // somebody's own changes, copied from the website's editor
         val own = mine.orNull?.asFile?.let { "\ncustom((() => { let yel, glove, sky, fav, MSG;\n" + it.readText() + "\nreturn { yel, glove, sky, fav, msgs: MSG } })());\n" } ?: ""
-        File(o, "app.js").writeText(once(File(a, "app.js").readText(), "//REAL\n", once(once(js.get().asFile.readText(), "//PLACE\n", place.get().asFile.readText()), "//COMS\n", coms.get().asFile.readText()) + own))
+        File(o, "app.js").writeText(once(File(a, "app.js").readText(), "//REAL\n", once(once(js.get().asFile.readText(), "//PLACE\n", place.get().asFile.readText()), "//COMS\n", coms.get().asFile.readText() + "\n" + avatar.get().asFile.readText()) + own))
         for (f in listOf("art.js", "map.js")) File(a, f).copyTo(File(o, f))
         for (f in listOf("maplibre-gl.js", "maplibre-gl.css")) File(map.get().asFile, f).copyTo(File(o, "map/$f"))
         fonts.get().asFile.copyRecursively(File(o, "fonts")); File(o, "fonts/fonts.css").delete()
@@ -54,7 +55,7 @@ abstract class Screens : DefaultTask() {
         check("https://" !in h) { "page still loads from the internet" }; File(o, "index.html").writeText(h)
     }
 }
-val screens = tasks.register<Screens>("screens") { app.set(file("../../brc-app")); fonts.set(file("../fonts")); js.set(file("../real.js")); place.set(file("../place.js")); coms.set(file("../coms.js")); map.set(file("../map")); css.set(file("../real.css")); file("../my-brc.js").takeIf { it.exists() }?.let { mine.set(it) } }
+val screens = tasks.register<Screens>("screens") { app.set(file("../../brc-app")); fonts.set(file("../fonts")); js.set(file("../real.js")); place.set(file("../place.js")); coms.set(file("../coms.js")); avatar.set(file("../avatar.js")); map.set(file("../map")); css.set(file("../real.css")); file("../my-brc.js").takeIf { it.exists() }?.let { mine.set(it) } }
 androidComponents { onVariants { v -> v.sources.assets?.addGeneratedSourceDirectory(screens, Screens::out) } }
 
 // voice commands: a recogniser that runs on the phone itself. See voice/README.txt

@@ -32,12 +32,12 @@ import kotlin.math.sin
 @SuppressLint("StaticFieldLeak")
 object Ride {
     class Peer(val id: String) {
-        var n = ""; var c = ""; var y = ""
+        var n = ""; var c = ""; var y = ""; var v = "" // v: the avatar, ten digits
         var pc: PeerConnection? = null; var dc: DataChannel? = null; var g = ""; var offerer = false; var up = false
         var remote = false; var fresh = false; val wait = ArrayList<IceCandidate>(); val unacked = LinkedHashMap<String, JSONObject>()
         var track: AudioTrack? = null; var vol = 3; var level = 0.0; var packets = 0L; var energy = 0.0
         var ever = false; var told = false; var way = ""; var downAt = SystemClock.elapsedRealtime(); var offerAt = 0L; var tries = 0; var talkAt = 0L
-        fun json() = JSONObject().put("id", id).put("n", n).put("c", c).put("y", y).put("up", up)
+        fun json() = JSONObject().put("id", id).put("n", n).put("c", c).put("y", y).put("v", v).put("up", up)
     }
 
     private lateinit var ctx: Context
@@ -245,8 +245,8 @@ object Ride {
         val via = peers.values.firstOrNull { it.up && it.id == to } ?: peers.values.firstOrNull { it.up } ?: return
         put(via, JSONObject().put("k", "via").put("to", to).put("from", id).put("o", o)) }
     private fun clean(s: String, n: Int) = s.filter { it.isLetterOrDigit() || it == ' ' || it == '-' || it == '.' || it.category == CharCategory.NON_SPACING_MARK || it.category == CharCategory.COMBINING_SPACING_MARK }.trim().take(n)
-    private fun info(o: JSONObject, i: String) = JSONObject().put("id", i).put("n", clean(o.optString("n"), 14).ifEmpty { "Rider" }).put("c", o.optString("c").take(7)).put("y", o.optString("y").take(12))
-    private fun know(p: JSONObject): Peer { val x = peers.getOrPut(p.getString("id")) { Peer(p.getString("id")) }; val fresh = x.n.isEmpty(); x.n = p.optString("n"); x.c = p.optString("c"); x.y = p.optString("y"); if (fresh) emit("join") { put("p", x.json()) }; return x }
+    private fun info(o: JSONObject, i: String) = JSONObject().put("id", i).put("n", clean(o.optString("n"), 14).ifEmpty { "Rider" }).put("c", o.optString("c").take(7)).put("y", o.optString("y").take(12)).put("v", o.optString("v").take(10).filter { it in '0'..'9' })
+    private fun know(p: JSONObject): Peer { val x = peers.getOrPut(p.getString("id")) { Peer(p.getString("id")) }; val fresh = x.n.isEmpty(); x.n = p.optString("n"); x.c = p.optString("c"); x.y = p.optString("y"); x.v = p.optString("v"); if (fresh) emit("join") { put("p", x.json()) }; return x }
     private fun note(from: String, o: JSONObject) {
         // the same note may come over the hotspot, over the internet and through another rider
         val nid = o.optString("nid").take(12); if (nid.isNotEmpty()) { if (!notes.add(nid)) return; if (notes.size > 1000) notes.remove(notes.first()) }
