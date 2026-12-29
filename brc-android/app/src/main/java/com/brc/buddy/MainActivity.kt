@@ -85,6 +85,10 @@ class MainActivity : Activity() {
         @JavascriptInterface fun talk(b: Boolean) { Ride.talk(b) }
         @JavascriptInterface fun helmetRecord() = Ride.helmetRecord()
         @JavascriptInterface fun speak(t: String, big: Boolean) = Ride.speak(t.take(300), big)
+        /** Which voice BRC speaks with: voices() answers with the five best on this phone. */
+        @JavascriptInterface fun voices() { Ride.speakers() }
+        @JavascriptInterface fun voice(id: String, sample: String) { Ride.speaker(id, sample.take(200)) }
+        @JavascriptInterface fun moreVoices() = runOnUiThread { for (i in listOf(Intent(android.speech.tts.TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA), Intent("com.android.settings.TTS_SETTINGS"))) try { startActivity(i); return@runOnUiThread } catch (_: Exception) {} }
         @JavascriptInterface fun hush() { Ride.hush() }
         @JavascriptInterface fun crash(yes: Boolean, blood: String) { Ride.crash(yes, blood) }
         @JavascriptInterface fun ears(yes: Boolean, words: String) { Ride.ears(yes, words) }

@@ -72,18 +72,34 @@ object Ride {
     private lateinit var cams: Cams; private var camsOn = true; private var miles = false
     private lateinit var am: AudioManager; private var focus: AudioFocusRequest? = null; private var speakerOnly = false; private var duck = false
     private var wake: PowerManager.WakeLock? = null; private var wifi: WifiManager.WifiLock? = null
-    private var tts: TextToSpeech? = null; @Volatile private var ttsOk = false; private var talkUntil = 0L; private var onCall = false; private var beat = 0
+    @Volatile private var tts: TextToSpeech? = null; @Volatile private var ttsOk = false; private var talkUntil = 0L; private var onCall = false; private var beat = 0
 
     fun init(c: Context) {
         if (::ctx.isInitialized) return
         ctx = c.applicationContext; cams = Cams(java.io.File(ctx.filesDir, "cams.json")); am = ctx.getSystemService(AudioManager::class.java)
         val p = ctx.getSharedPreferences("brc", 0); id = p.getString("id", null) ?: rnd(12).also { p.edit().putString("id", it).apply() }
-        tts = TextToSpeech(ctx) { ok -> ttsOk = ok == TextToSpeech.SUCCESS; tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-            override fun onStart(u: String?) {}
-            override fun onDone(u: String?) = spoke(u)
-            @Deprecated("") override fun onError(u: String?) = spoke(u)
-            override fun onStop(u: String?, i: Boolean) {} }) }
+        on { mouth(p.getString("voice", null)) }
     }
+
+    // the voice that BRC speaks with: the phone's own choice, or one the rider picked (speech app | voice)
+    private fun mouth(id: String?, then: () -> Unit = {}) {
+        ttsOk = false; val old = tts; tts = null; try { old?.shutdown() } catch (_: Exception) {}; var t: TextToSpeech? = null
+        val ready = TextToSpeech.OnInitListener { ok -> on { if (t == null || tts !== t) return@on
+            // the voice or its speech app can be gone after an update of the phone: then the phone's own voice speaks, and the choice stays for later
+            val v = if (id == null || ok != TextToSpeech.SUCCESS) null else try { t?.voices?.firstOrNull { it.name == id.substringAfter('|') } } catch (_: Exception) { null }
+            if (id != null && (v == null || t?.setVoice(v) != TextToSpeech.SUCCESS)) { Log.w("BRC", "voice $id is not there"); return@on mouth(null, then) }
+            t?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                override fun onStart(u: String?) {}
+                override fun onDone(u: String?) = spoke(u)
+                @Deprecated("") override fun onError(u: String?) = spoke(u)
+                override fun onStop(u: String?, i: Boolean) {} }); ttsOk = ok == TextToSpeech.SUCCESS; then() } }
+        t = if (id == null) TextToSpeech(ctx, ready) else TextToSpeech(ctx, ready, id.substringBefore('|')); tts = t
+    }
+    fun speaker(): String = ctx.getSharedPreferences("brc", 0).getString("voice", "")!!
+    /** Empty: the phone's own voice. Says the sample, so the rider hears the choice. */
+    fun speaker(id: String, sample: String) = on { ctx.getSharedPreferences("brc", 0).edit().apply { if (id.isEmpty()) remove("voice") else putString("voice", id) }.apply(); mouth(id.ifEmpty { null }) { speak(sample) } }
+    fun speakers() = on { val e = try { ctx.packageManager.queryIntentServices(Intent(TextToSpeech.Engine.INTENT_ACTION_TTS_SERVICE), 0).map { it.serviceInfo.packageName }.distinct() } catch (_: Exception) { emptyList() }
+        Voices.best(ctx, h, e, speaker()) { l -> emit("voices") { put("now", speaker()); put("list", JSONArray(l.map { JSONObject().put("id", it.id).put("label", it.label) })) } } }
     private val dice = java.security.SecureRandom()
     private fun rnd(n: Int) = (1..n).map { "abcdefghijklmnopqrstuvwxyz0123456789"[dice.nextInt(36)] }.joinToString("")
     private fun emit(e: String, f: JSONObject.() -> Unit = {}) { ui?.invoke(JSONObject().put("e", e).apply(f)) }

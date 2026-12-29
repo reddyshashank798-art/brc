@@ -1,5 +1,7 @@
 # BRC: Bike Radio Channel
 
+> **This branch is a beta, version 0.9.4-beta.** It is not launched: the website and the update popup still give the normal version. New here: BRC's voice, a choice of up to five voices in Settings.
+
 <img src="logo/brc-logo.svg" alt="BRC crest" width="110">
 
 A free Android app that lets a motorcycle group talk to each other with the phones they already have, without buying helmet intercoms.
