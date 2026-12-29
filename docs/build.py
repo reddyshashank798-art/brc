@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Puts the app's real screens and its source code into the website. Run it again after changing the app:  python3 build.py"""
-import json, re, shutil
+import hashlib, json, re, shutil
 from pathlib import Path
 
 site = Path(__file__).resolve().parent
@@ -15,7 +15,7 @@ def once(text, find, put):
 out = site / 'app'
 shutil.rmtree(out, ignore_errors=True)
 (out / 'fonts').mkdir(parents=True)
-real = once((android / 'real.js').read_text(), '//PLACE\n', (android / 'place.js').read_text())
+real = once(once((android / 'real.js').read_text(), '//PLACE\n', (android / 'place.js').read_text()), '//COMS\n', (android / 'coms.js').read_text())
 js = once((app / 'app.js').read_text(), '//REAL\n', real + (site / 'embed/hooks.js').read_text())
 (out / 'app.js').write_text(once(js, 'const hot = window.claude?.hot;', 'const hot = null; // these phones start in a ride, never from saved state\n'))
 for name in ('art.js', 'map.js'):
@@ -51,6 +51,7 @@ code = [
     ('app.js', app / 'app.js', 'Every screen, sign and button'),
     ('real.js', android / 'real.js', 'Connects the screens to real riders'),
     ('place.js', android / 'place.js', 'The live map and distances'),
+    ('coms.js', android / 'coms.js', 'What the buttons of each intercom do'),
     ('art.js', app / 'art.js', 'The bikes and the moving road'),
     ('build.gradle.kts', android / 'app/build.gradle.kts', 'How the app is put together'),
     ('README.md', android / 'README.md', 'How to build your own version'),
@@ -78,16 +79,22 @@ with zipfile.ZipFile(site / 'brc-source.zip', 'w', zipfile.ZIP_DEFLATED) as z:
             if f.is_file() and not skip & set(f.relative_to(root).parts):
                 to = Path('brc') / f.relative_to(root)
                 # whoever builds their own BRC uses their own online service, not ours
-                if f.name == 'gradle.properties': z.writestr(str(to), re.sub(r'(?m)^brc\.online=.*$', 'brc.online=', f.read_text()))
+                if f.name == 'gradle.properties': z.writestr(str(to), re.sub(r'(?m)^brc\.(online|updates)=.*$', r'brc.\1=', f.read_text()))
                 else: z.write(f, to)
     names = z.namelist()
 assert not [n for n in names if 'keystore' in n], 'the signing key must stay private'
 assert b'firebasedatabase.app' not in zipfile.ZipFile(site / 'brc-source.zip').read('brc/brc-android/gradle.properties'), 'our online address must stay out'
-apk = root / 'BRC-0.9.2.apk'
+apk = root / 'BRC-0.9.3.apk'
 # links in emails that were already sent: they give the newest app
-SENT = ['BRC-0.9.1.apk']
+# shown in the popup on phones that have an older version
+NEWS = ['New versions now show up here, inside BRC', 'Your intercom: what the buttons do on BluArmor, Cardo, Sena, EJEAS, Lexin and Edyell', 'Music first keeps your music in full quality while you hear the group', 'Sound comes back to your helmet after its play and pause button']
+SENT = ['BRC-0.9.1.apk', 'BRC-0.9.2.apk']
 for old in site.glob('BRC-*.apk'):
     if old.name != apk.name and old.name not in SENT: old.unlink()
 if apk.exists():
     for name in [apk.name, *SENT]: shutil.copy(apk, site / name)
+    # what installed copies of BRC read to see whether there is a newer one (Update.kt). The number must be the one inside the app
+    gradle = (root / 'brc-android/app/build.gradle.kts').read_text(); code = int(re.search(r'toInt\(\) \?: (\d+)', gradle)[1]); name = re.search(r'versionName = .*\?: "([\d.]+)"', gradle)[1]
+    assert apk.name == f'BRC-{name}.apk', 'the app and build.gradle.kts must be the same version'
+    (site / 'version.json').write_text(json.dumps({'code': code, 'name': name, 'apk': apk.name, 'size': apk.stat().st_size, 'sha256': hashlib.sha256(apk.read_bytes()).hexdigest(), 'news': NEWS}, indent=1, ensure_ascii=False) + '\n')
 print('project file:', len(names), 'files')

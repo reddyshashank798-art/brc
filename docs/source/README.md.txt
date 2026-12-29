@@ -16,6 +16,8 @@ Without your own signing key the app is signed with your computer's test key, wh
 - `../brc-app` holds the screens, shared with the website. `real.js` replaces the acted-out parts when the app is built.
 - `app/src/main/java/com/brc/buddy`: `Ride.kt` voice and messages, `Link.kt` how phones find each other, `Crash.kt` the crash check, `Ear.kt` voice commands, `Cams.kt` saved speed cameras, `CarLine.kt` the ride as a phone call for a car, `RideService.kt` keeps the ride going with the screen off, `MainActivity.kt` the window.
 - `brc.online` in `gradle.properties`: address of the online service. Empty means same Wi-Fi or hotspot only. It is a free Firebase Realtime Database with the rules in `online-rules.json`. Notes are locked with the ride code before they leave the phone; voice, messages and locations never go through it.
+- `Helmet.kt` keeps the sound in the helmet, `TalkButton.kt` is the helmet's voice assistant button in Music first, and `coms.js` says what the buttons of each intercom do.
+- `Update.kt` shows and installs new versions. `brc.updates` in `gradle.properties` is the website it asks, with `version.json` and the app. Empty means it never looks. `brc-site/build.py` writes `version.json`.
 - The copies `two` and `three` are for tests only.
 
 Uses WebRTC (BSD licence), sherpa-onnx and its voice model (Apache 2.0), and the Overpass (SIL Open Font License) and Material Symbols (Apache 2.0) fonts.

@@ -40,19 +40,21 @@ class MainActivity : Activity() {
         web.webViewClient = object : WebViewClient() { override fun shouldInterceptRequest(w: WebView, r: WebResourceRequest) = Tiles.get(this@MainActivity, r.url)
             override fun shouldOverrideUrlLoading(w: WebView, r: WebResourceRequest): Boolean { if (r.url.toString() == HOME) return false; if (r.url.scheme == "tel") try { startActivity(Intent(Intent.ACTION_DIAL, r.url)) } catch (_: Exception) {}; return true } }
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
-        web.addJavascriptInterface(Api(), "Native"); web.loadUrl(HOME); Ride.ui = sink; Ride.face = facing; if (Ride.asking) face(true); Ride.web = java.lang.ref.WeakReference(web)
+        web.addJavascriptInterface(Api(), "Native"); web.loadUrl(HOME); Ride.ui = sink; Update.tell = sink; Ride.face = facing; if (Ride.asking) face(true); Ride.web = java.lang.ref.WeakReference(web)
         if (Build.VERSION.SDK_INT >= 33) onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT) { back() }
     }
     private fun back() = sink(JSONObject().put("e", "back"))
     @Deprecated("") override fun onBackPressed() = back()
-    override fun onStart() { super.onStart(); Ride.visible = true; if (Ride.asking) face(true); Ride.shown() }
+    override fun onStart() { super.onStart(); Ride.visible = true; if (Ride.asking) face(true); Ride.shown(); Update.shown(this) }
     /** Over the lock screen, with the screen on: only while the crash question or your own mayday is open. */
     @Suppress("DEPRECATION") private fun face(b: Boolean) { urgent = b; lit(); if (Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(b); setTurnScreenOn(b) } else { val f = WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON; if (b) window.addFlags(f) else window.clearFlags(f) } }
     private val facing: (Boolean) -> Unit = { b -> runOnUiThread { face(b) } }
+    override fun onResume() { super.onResume(); Update.front = true }
+    override fun onPause() { Update.front = false; super.onPause() }
     override fun onStop() { Ride.visible = false; Ride.hidden(); super.onStop() }
     private var stay = false; private var urgent = false
     private fun lit() { if (stay || urgent) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
-    override fun onDestroy() { if (Ride.ui === sink) Ride.ui = null; if (Ride.face === facing) Ride.face = null; web.destroy(); super.onDestroy() }
+    override fun onDestroy() { if (Ride.ui === sink) Ride.ui = null; if (Update.tell === sink) Update.tell = null; if (Ride.face === facing) Ride.face = null; web.destroy(); super.onDestroy() }
     override fun onRequestPermissionsResult(c: Int, p: Array<String>, r: IntArray) { if (c == 2) { val ok = Where.allowed(this); Ride.place(ok); sink(JSONObject().put("e", "placed").put("ok", ok)) } else sink(JSONObject().put("e", "perm").put("ok", mic())) }
     private fun has(p: String) = checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED
     private fun mic() = has(Manifest.permission.RECORD_AUDIO)
@@ -97,6 +99,11 @@ class MainActivity : Activity() {
         @JavascriptInterface fun fine() { Ride.fine() }
         @JavascriptInterface fun help() { Ride.help(false) }
         @JavascriptInterface fun feels() = Feel.has(this@MainActivity)
+        /** New versions: look for one, get it, or open the download page. */
+        @JavascriptInterface fun updateLook(asked: Boolean) { Update.look(asked) }
+        @JavascriptInterface fun updateGet() { Update.get(this@MainActivity) }
+        @JavascriptInterface fun updateAllow() = runOnUiThread { Update.allow(this@MainActivity) }
+        @JavascriptInterface fun updatePage() = runOnUiThread { Update.page(this@MainActivity) }
         @JavascriptInterface fun version(): String = BuildConfig.VERSION_NAME
         @JavascriptInterface fun beep(f: Int, n: Int) { Ride.beep(f, n) }
         @JavascriptInterface fun state() = Ride.state().toString()

@@ -2,7 +2,7 @@
  {
   "name": "Ride.kt",
   "about": "Voice and messages between phones",
-  "lines": 422
+  "lines": 423
  },
  {
   "name": "Link.kt",
@@ -52,7 +52,7 @@
  {
   "name": "MainActivity.kt",
   "about": "The app window",
-  "lines": 111
+  "lines": 118
  },
  {
   "name": "app.js",
@@ -62,12 +62,17 @@
  {
   "name": "real.js",
   "about": "Connects the screens to real riders",
-  "lines": 189
+  "lines": 211
  },
  {
   "name": "place.js",
   "about": "The live map and distances",
   "lines": 169
+ },
+ {
+  "name": "coms.js",
+  "about": "What the buttons of each intercom do",
+  "lines": 37
  },
  {
   "name": "art.js",
@@ -77,12 +82,12 @@
  {
   "name": "build.gradle.kts",
   "about": "How the app is put together",
-  "lines": 60
+  "lines": 63
  },
  {
   "name": "README.md",
   "about": "How to build your own version",
-  "lines": 21
+  "lines": 23
  },
  {
   "name": "LICENSE",

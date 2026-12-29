@@ -352,7 +352,8 @@ object Ride {
 
     // sound
     private val devs = object : AudioDeviceCallback() { override fun onAudioDevicesAdded(a: Array<out AudioDeviceInfo>?) = route(); override fun onAudioDevicesRemoved(a: Array<out AudioDeviceInfo>?) = route() }
-    fun headset(): String? = am.getDevices(AudioManager.GET_DEVICES_OUTPUTS).filter { it.type in HEAD }.minByOrNull { HEAD.indexOf(it.type) }?.productName?.toString()
+    @Volatile internal var named: String? = null // only test copies set this
+    fun headset(): String? = named ?: am.getDevices(AudioManager.GET_DEVICES_OUTPUTS).filter { it.type in HEAD }.minByOrNull { HEAD.indexOf(it.type) }?.productName?.toString()
     private val phoneOut by lazy { PhoneOut(ctx, am) { moved() } }
     /** Only test copies set this: a pretend helmet. */
     @Volatile internal var standIn: Out? = null; @Volatile internal var watch = true

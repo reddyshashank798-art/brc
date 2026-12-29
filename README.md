@@ -6,7 +6,7 @@ A free Android app that lets a motorcycle group talk to each other with the phon
 
 **[Open the website](https://reddyshashank798-art.github.io/brc/)** to try the app in your browser, change how it looks, and download it.
 
-## What works in version 0.9.2
+## What works in version 0.9.3
 
 - One open voice line for up to 8 riders, over mobile internet, or over one phone's hotspot where there is no signal
 - 26 one-tap road signs that every phone reads aloud, and private messages to one rider
@@ -17,6 +17,8 @@ A free Android app that lets a motorcycle group talk to each other with the phon
 - Mayday with your location
 - Music first: a Bluetooth helmet keeps playing music in full quality, you hear the group over it, and its microphone opens when you tap to talk
 - Music gets quieter only for alarms and road warnings
+- Works with any Bluetooth headset that takes calls, and has button guides for BluArmor, Cardo, Sena, EJEAS, Lexin and Edyell intercoms. Different brands can ride in one group
+- New versions show up inside the app
 - A mode for someone who follows in a car
 - Keeps going with the screen off, and reconnects by itself
 
