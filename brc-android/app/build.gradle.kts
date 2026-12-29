@@ -10,7 +10,7 @@ android {
     compileSdk = 36
     buildToolsVersion = "36.0.0"
     defaultConfig {
-        applicationId = "com.brc.buddy"; minSdk = 26; targetSdk = 36; versionCode = 10; versionName = "0.9.1"
+        applicationId = "com.brc.buddy"; minSdk = 26; targetSdk = 36; versionCode = 11; versionName = "0.9.2"
         buildConfigField("String", "ONLINE", "\"$online\"")
         // -Pbrc.small is only for newer 64-bit phones, -Pbrc.old only for older 32-bit ones; each file is about half the size
         ndk { abiFilters += if (project.hasProperty("brc.small")) listOf("arm64-v8a") else if (project.hasProperty("brc.old")) listOf("armeabi-v7a") else listOf("arm64-v8a", "armeabi-v7a") }

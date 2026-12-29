@@ -6,7 +6,7 @@ A free Android app that lets a motorcycle group talk to each other with the phon
 
 **[Open the website](https://reddyshashank798-art.github.io/brc/)** to try the app in your browser, change how it looks, and download it.
 
-## What works in version 0.9.1
+## What works in version 0.9.2
 
 - One open voice line for up to 8 riders, over mobile internet, or over one phone's hotspot where there is no signal
 - 26 one-tap road signs that every phone reads aloud, and private messages to one rider
@@ -15,12 +15,14 @@ A free Android app that lets a motorcycle group talk to each other with the phon
 - Voice commands: "Hey buddy, low on fuel". The phone does the listening by itself
 - A crash check that asks "Are you OK?" and alerts the group if nobody answers
 - Mayday with your location
+- Music first: a Bluetooth helmet keeps playing music in full quality, you hear the group over it, and its microphone opens when you tap to talk
+- Music gets quieter only for alarms and road warnings
 - A mode for someone who follows in a car
 - Keeps going with the screen off, and reconnects by itself
 
 ## Please read this first
 
-This is a test version. It has been tested on virtual phones, **not yet on real bikes or in a real car**. Some mobile networks may block a direct line between two phones. The crash check can miss a crash, and Mayday only alerts your own group, so always call 112 yourself.
+This is a test version. It has been tested on virtual phones, and two real phones have talked over it at home. **It has not been used on a moving bike or in a real car yet.** Some mobile networks may block a direct line between two phones. The crash check can miss a crash, and Mayday only alerts your own group, so always call 112 yourself.
 
 Rules about headsets and camera warnings differ from place to place. Check yours, and never handle the phone while moving.
 

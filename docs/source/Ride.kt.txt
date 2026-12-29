@@ -70,7 +70,7 @@ object Ride {
     private var src: AudioSource? = null; private var mine: AudioTrack? = null
     // speed cameras and police the group marked: remembered on this phone, and spoken in time
     private lateinit var cams: Cams; private var camsOn = true; private var miles = false
-    private lateinit var am: AudioManager; private var focus: AudioFocusRequest? = null; private var speakerOnly = false; private var duck = true
+    private lateinit var am: AudioManager; private var focus: AudioFocusRequest? = null; private var speakerOnly = false; private var duck = false
     private var wake: PowerManager.WakeLock? = null; private var wifi: WifiManager.WifiLock? = null
     private var tts: TextToSpeech? = null; @Volatile private var ttsOk = false; private var talkUntil = 0L; private var onCall = false; private var beat = 0
 
@@ -124,18 +124,18 @@ object Ride {
     fun shown() = on { RideService.calm(ctx, 3) }
     fun crash(yes: Boolean, b: String) = on { crashOn = yes; blood = b.take(3); watch() }
     private fun watch() { val go = crashOn && where != null && !car; if (go == (feel != null)) return; if (go) feel = Feel(ctx, h) { why -> Log.i("BRC", "crash check: $why"); ask(false) }.also { it.start() } else { feel?.stop(); feel = null } }
-    fun ask(test: Boolean) = on { if (left >= 0 || !test && (!active || myMay.isNotEmpty())) return@on; left = 30; trial = test; rolling = 0; ear?.answering = true; face?.invoke(true); if (!visible) RideService.ask(ctx, test); h.removeCallbacks(count); h.post(count) }
+    fun ask(test: Boolean) = on { if (left >= 0 || !test && (!active || myMay.isNotEmpty())) return@on; left = 30; trial = test; rolling = 0; ear?.answering = true; openMic(); face?.invoke(true); if (!visible) RideService.ask(ctx, test); h.removeCallbacks(count); h.post(count) }
     private val count = object : Runnable { override fun run() {
         if (left <= 0) return; emit("crash") { put("left", left); put("test", trial) }
         if (left % 3 == 0 || left < 6) { siren(); buzz() }
-        if (left == 29) speak("Are you OK? If you do not answer, " + (if (trial) "a real alarm would call your group." else "your group gets a mayday.")) else if (left == 14) speak("Are you OK? 15 seconds left.")
+        if (left == 29) speak("Are you OK? If you do not answer, " + (if (trial) "a real alarm would call your group." else "your group gets a mayday."), true) else if (left == 14) speak("Are you OK? 15 seconds left.", true)
         left--; if (left > 0) h.postDelayed(this, 1000) else h.postDelayed({ if (left == 0) { if (trial) calm("over") else help(true) } }, 1000) } }
     private fun calm(how: String) { left = -1; ear?.answering = false; h.removeCallbacks(count); RideService.calm(ctx, 3); hush(); emit("crash") { put("left", -1); put("how", how); put("test", trial) }; if (myMay.isEmpty()) face?.invoke(false) }
     fun fine() = on { if (left >= 0) { calm("ok"); speak(if (trial) "Good. This was only a test." else "Good. No alert was sent.") } }
     /** Tells the group, with the place, even when the screen is off or BRC's window was closed. */
-    fun help(auto: Boolean) = on { if (trial && left >= 0) { calm("over"); return@on }; if (!active || myMay.isNotEmpty()) return@on; myMay = rnd(8); coming.clear(); calm("help"); if (!visible) RideService.sent(ctx)
+    fun help(auto: Boolean) = on { if (trial && left >= 0) { calm("over"); return@on }; if (!active || myMay.isNotEmpty()) return@on; myMay = rnd(8); openMic(); coming.clear(); calm("help"); if (!visible) RideService.sent(ctx)
         val o = JSONObject().put("k", "may").put("i", myMay).put("b", blood).put("say", if (auto) "Mayday. I may have crashed." else "Mayday. I need help."); if (auto) o.put("auto", 1); spot?.let { o.put("la", it.getDouble("la")).put("lo", it.getDouble("lo")).put("at0", it.getLong("at")) }
-        say("", o); emit("mymay") { put("i", myMay); put("auto", auto) }; speak("Mayday sent to your group.") }
+        say("", o); emit("mymay") { put("i", myMay); put("auto", auto) }; speak("Mayday sent to your group.", true) }
     private val ALARM = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
     private fun siren() { val r = 16000; val s = ShortArray(r * 7 / 10) { i -> val f = if (i / (r / 10) % 2 == 0) 1000 else 1500; (27000 * sin(2 * PI * f * i / r)).toInt().toShort() }
         try { val t = android.media.AudioTrack.Builder().setAudioAttributes(ALARM).setAudioFormat(AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(r).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build()).setTransferMode(android.media.AudioTrack.MODE_STATIC).setBufferSizeInBytes(s.size * 2).build(); t.write(s, 0, s.size); t.play(); h.postDelayed({ t.release() }, 1100) } catch (e: Exception) { Log.w("BRC", "siren", e) } }
@@ -166,9 +166,11 @@ object Ride {
     private fun drive() { val go = car && active && started > 0; val now = SystemClock.elapsedRealtime()
         if (go && line == null && !waiting && !onCall && (lineAt == 0L || now - lineAt > minOf(60_000L, 6000L shl lineTry))) { lineTry++; lineAt = now; CarLine.open(ctx, name.ifEmpty { "BRC" }) } else if (!go) hangLine() }
     private fun hangLine() { val l = line; line = null; lineTry = 0; lineAt = 0; waiting = false; alone = 9; if (l != null) { l.end(); if (am.isMicrophoneMute) am.isMicrophoneMute = false }; carMuted = false }
-    internal fun lineOpen(l: CarLine.Line?) = on { if (l == null) return@on; if (!active || !car || line != null) { l.end(); return@on }; line = l; lineTry = 0; carMuted = false; l.setActive(); route(); tellCar() }
+    internal fun lineOpen(l: CarLine.Line?) = on { if (l == null) return@on; if (!active || !car || line != null) { l.end(); return@on }; line = l; lineTry = 0; carMuted = false; h.postDelayed({ if (line === l) answered(l) }, 1500) }
+    /** Only once Android knows this call (it has told us where the sound goes). A moment earlier, its own "dialling" can arrive last and stay, and then a real phone call ends the ride instead of pausing it. */
+    private fun answered(l: CarLine.Line) { if (l.state == android.telecom.Connection.STATE_ACTIVE || l.state == android.telecom.Connection.STATE_HOLDING || l.state == android.telecom.Connection.STATE_DISCONNECTED) return; l.setActive(); route(); tellCar(); for (t in longArrayOf(1000, 2500)) h.postDelayed({ if (line === l) tellCar() }, t) } // again: when a call starts, Android sets its own mute, sometimes after ours
     /** The car's mute button, or another way to hear the ride. */
-    internal fun carSound(muted: Boolean, newWays: Boolean) = on { if (line == null) return@on; if (newWays) route(); if (onCall || line?.state != android.telecom.Connection.STATE_ACTIVE) return@on; if (muted == carMuted) return@on; carMuted = muted; if (muted != micOn) return@on
+    internal fun carSound(muted: Boolean, newWays: Boolean) = on { answered(line ?: return@on); if (newWays) route(); if (onCall || line?.state != android.telecom.Connection.STATE_ACTIVE) return@on; if (muted == carMuted) return@on; carMuted = muted; if (muted != micOn) return@on
         micOn = !muted; mine?.setEnabled(micOn && !onCall); if (ui != null) emit("mute") { put("on", muted) } else speak(if (muted) "You are muted." else "Your mic is on.") }
     /** The car's hang-up button leaves the ride, like the button on the notification. */
     internal fun carHangUp() = on { if (line == null) return@on; speak("You left the ride."); h.postDelayed({ leave(); emit("left") }, 1200) }
@@ -187,7 +189,7 @@ object Ride {
         val w = cams.way(p.getDouble("la"), p.getDouble("lo"), p.getDouble("br")); o.put("w", Cams.pack(w)); val new = cams.mark(i, m, "", System.currentTimeMillis(), w, true); emit("cams") { put("m", m); put("saved", true); put("new", new) } }
     private fun near(x: Cams.Hit) { if (!camsOn) return; if (ui != null) { emit("cam") { put("key", x.place.key); put("m", x.place.m); put("by", x.place.by); put("at", x.place.at); put("stage", x.stage); put("s", x.metres) }; return }
         if (x.stage !in 1..2 || left >= 0 || onCall || myMay.isNotEmpty()) return; val d = x.metres; beep(if (x.stage == 1) 880 else 980, 2)
-        val t = (if (x.place.m == "cam") "Speed camera" else "Cops") + " in " + if (miles) "%.1f miles".format(java.util.Locale.US, d / 1609.0) else "${if (d > 200) (d + 25) / 50 * 50 else (d + 5) / 10 * 10} metres"; Log.i("BRC", "said: $t"); speak(t) }
+        val t = (if (x.place.m == "cam") "Speed camera" else "Cops") + " in " + if (miles) "%.1f miles".format(java.util.Locale.US, d / 1609.0) else "${if (d > 200) (d + 25) / 50 * 50 else (d + 5) / 10 * 10} metres"; Log.i("BRC", "said: $t"); speak(t, true) }
 
     fun started(at: Long) = on { started = at; locate() }
 
@@ -257,11 +259,13 @@ object Ride {
     // voice: every phone is joined to every other phone, so nobody is the weak point
     private fun voice() {
         if (!egl) { PeerConnectionFactory.initialize(PeerConnectionFactory.InitializationOptions.builder(ctx).createInitializationOptions()); egl = true }
-        am.mode = AudioManager.MODE_IN_COMMUNICATION; am.registerAudioDeviceCallback(devs, h); route()
+        hifi = wantHifi && !car && !speakerOnly; talk = 0; if (hifi) micOn = false; am.mode = if (hifi) AudioManager.MODE_NORMAL else AudioManager.MODE_IN_COMMUNICATION; am.registerAudioDeviceCallback(devs, h); helmet.reset(); synchronized(record) { record.clear() }; tunes = false; loud = -1; jot("Ride started. Headset: ${headset() ?: "none"}. Android ${Build.VERSION.RELEASE}, ${Build.MODEL}"); phoneOut.listen(); route()
         val a = JavaAudioDeviceModule.builder(ctx).setUseHardwareAcousticEchoCanceler(JavaAudioDeviceModule.isBuiltInAcousticEchoCancelerSupported()).setUseHardwareNoiseSuppressor(JavaAudioDeviceModule.isBuiltInNoiseSuppressorSupported())
         if (BuildConfig.DEBUG) { a.setPlaybackSamplesReadyCallback { s -> heard?.let { f -> val b = ByteBuffer.wrap(s.data).order(java.nio.ByteOrder.nativeOrder()).asShortBuffer(); val o = ShortArray(b.remaining()); b.get(o); f(o, s.sampleRate) } }
             var t = 0L; a.setAudioBufferCallback { buf, _, ch, rate, bytes, ns -> val vo = voiceOver; if (vo != null) { val sb = buf.duplicate().order(java.nio.ByteOrder.nativeOrder()); for (i in 0 until bytes / 2 / ch) { val v = vo[(t++ * 16000 / rate % vo.size).toInt()]; for (c in 0 until ch) sb.putShort((i * ch + c) * 2, v) } } else if (hum > 0) { val sb = buf.duplicate().order(java.nio.ByteOrder.nativeOrder()); for (i in 0 until bytes / 2 / ch) { val loud = if (t / (rate / 10) % 5 < 3) 9000 else 0; val v = (loud * sin(2 * PI * hum * t++ / rate)).toInt().toShort(); for (c in 0 until ch) sb.putShort((i * ch + c) * 2, v) } }; ns } }
-        a.setSamplesReadyCallback { x -> if (!deaf) ear?.sound(x.data, x.sampleRate, x.channelCount) }
+        if (hifi) a.setAudioAttributes(PLAIN)
+        a.setSamplesReadyCallback { x -> if (!deaf && (!hifi || talk == 2 || left >= 0)) ear?.sound(x.data, x.sampleRate, x.channelCount) }
+        a.setAudioRecordStateCallback(object : JavaAudioDeviceModule.AudioRecordStateCallback { override fun onWebRtcAudioRecordStart() { recording = true }; override fun onWebRtcAudioRecordStop() { recording = false } })
         adm = a.createAudioDeviceModule(); fac = PeerConnectionFactory.builder().setAudioDeviceModule(adm).createPeerConnectionFactory()
         val m = MediaConstraints(); for (k in listOf("googEchoCancellation", "googNoiseSuppression", "googAutoGainControl", "googHighpassFilter")) m.mandatory.add(MediaConstraints.KeyValuePair(k, "true"))
         src = fac!!.createAudioSource(m); mine = fac!!.createAudioTrack("mic", src).also { it.setEnabled(micOn) }
@@ -305,7 +309,7 @@ object Ride {
         override fun onMessage(b: DataChannel.Buffer) { val a = ByteArray(b.data.remaining()); b.data.get(a); on { if (peers[x.id] === x) read(x, JSONObject(String(a))) } } }) }
     private fun put(x: Peer, o: JSONObject): Boolean { val d = x.dc ?: return false; return try { d.state() == DataChannel.State.OPEN && d.send(DataChannel.Buffer(ByteBuffer.wrap(o.toString().toByteArray()), false)) } catch (_: Exception) { false } }
     private fun raw(to: String?, o: JSONObject) = peers.values.filter { to == null || it.id == to }.forEach { put(it, o) }
-    fun say(to: String, o: JSONObject) = on { if (o.optString("k") == "mayend") { myMay = ""; RideService.calm(ctx, 3); if (left < 0) face?.invoke(false) }; if (o.optString("k") == "may" && myMay.isEmpty()) { myMay = o.optString("i"); coming.clear() }; val i = o.optString("i").ifEmpty { rnd(8) }; o.put("i", i).put("at", System.currentTimeMillis()); if (o.optString("k") == "msg") markHere(i, o); if (o.optString("k") == "undo" && cams.undo(o.optString("to"))) emit("cams"); peers.values.filter { to.isEmpty() || it.id == to }.forEach { if (!o.optBoolean("soft")) it.unacked[i] = o; put(it, o) } }
+    fun say(to: String, o: JSONObject) = on { if (o.optString("k") == "mayend") { myMay = ""; RideService.calm(ctx, 3); if (left < 0) face?.invoke(false) }; if (o.optString("k") == "may" && myMay.isEmpty()) { myMay = o.optString("i"); coming.clear(); openMic() }; val i = o.optString("i").ifEmpty { rnd(8) }; o.put("i", i).put("at", System.currentTimeMillis()); if (o.optString("k") == "msg") markHere(i, o); if (o.optString("k") == "undo" && cams.undo(o.optString("to"))) emit("cams"); peers.values.filter { to.isEmpty() || it.id == to }.forEach { if (!o.optBoolean("soft")) it.unacked[i] = o; put(it, o) } }
     private fun read(x: Peer, o: JSONObject) {
         val i = o.optString("i").take(20)
         when (o.optString("k")) {
@@ -325,7 +329,7 @@ object Ride {
                 if (o.optString("k") == "mre" && o.optString("to") == myMay) coming += x.id
                 if (o.optString("k") == "start") { started = o.optLong("at0", System.currentTimeMillis()); locate() }
                 if (o.optString("k") == "pos") spots[x.id] = o.put("at", System.currentTimeMillis()) else if (o.optString("k") == "nopos") spots -= x.id
-                val f = ui; if (f != null) emit("msg") { put("id", x.id); put("o", o) } else if (o.has("say")) speak(x.n + ". " + o.optString("say").take(80))
+                val f = ui; if (f != null) emit("msg") { put("id", x.id); put("o", o) } else if (o.has("say")) speak(x.n + ". " + o.optString("say").take(80), o.optString("k") == "may" || o.optString("m") in BIG)
                 if (o.optString("k") == "may" && !visible) RideService.alarm(ctx, x.n, o.has("auto"))
                 if (o.optString("k") == "mayend") RideService.calm(ctx, 2) } }
     }
@@ -340,33 +344,61 @@ object Ride {
             // both phones are in the ride but never got a line: their mobile networks do not let them talk directly
             if (!x.ever && !x.told && BuildConfig.ONLINE.isNotEmpty() && x.tries >= (if (x.offerer) 6 else 3)) { x.told = true; emit("blocked") { put("id", x.id) } } }
     }
-    private val loop = object : Runnable { override fun run() { if (!active) return; try { beat++; if (car && line == null && beat % 4 == 0) drive(); if (beat % 2 == 0) { peers.values.toList().forEach { check(it) }; call() }; levels(); if (beat % 240 == 5) raw(null, JSONObject().put("k", "bat").put("i", rnd(8)).put("soft", true).put("v", battery())) } catch (e: Exception) { Log.e("BRC", "loop", e) }; h.postDelayed(this, 500) } }
+    private val loop = object : Runnable { override fun run() { if (!active) return; try { beat++; if (car && line == null && beat % 4 == 0) drive(); if (beat % 2 == 0) { peers.values.toList().forEach { check(it) }; call(); keep() }; levels(); if (beat % 240 == 5) raw(null, JSONObject().put("k", "bat").put("i", rnd(8)).put("soft", true).put("v", battery())) } catch (e: Exception) { Log.e("BRC", "loop", e) }; h.postDelayed(this, 500) } }
     private fun levels() {
-        val now = SystemClock.elapsedRealtime(); peers.values.forEach { x -> if (x.up) x.pc?.getStats { r -> on { for (s in r.statsMap.values) if (s.type == "candidate-pair" && s.members["nominated"] == true && s.members["state"] == "succeeded") x.way = listOf("localCandidateId", "remoteCandidateId").joinToString("-") { k -> r.statsMap[s.members[k]]?.members?.get("candidateType")?.toString() ?: "?" } else if (s.type == "inbound-rtp" && s.members["kind"] == "audio") { x.level = (s.members["audioLevel"] as? Double) ?: 0.0; x.packets = (s.members["packetsReceived"] as? Number)?.toLong() ?: 0; x.energy = (s.members["totalAudioEnergy"] as? Double) ?: 0.0 }; if (x.level > .02) x.talkAt = SystemClock.elapsedRealtime() } } else x.level = 0.0 }
-        val t = if (hearAll) peers.values.filter { now - it.talkAt < 900 && it.vol > 0 && it.up }.map { it.id } else emptyList(); emit("talk") { put("ids", JSONArray(t)) }; if (t.isNotEmpty()) talkUntil = now + 1800; music(now < talkUntil)
+        val now = SystemClock.elapsedRealtime(); peers.values.forEach { x -> if (x.up) x.pc?.getStats { r -> on { for (s in r.statsMap.values) if (s.type == "candidate-pair" && s.members["nominated"] == true && s.members["state"] == "succeeded") x.way = listOf("localCandidateId", "remoteCandidateId").joinToString("-") { k -> r.statsMap[s.members[k]]?.members?.get("candidateType")?.toString() ?: "?" } else if (s.type == "inbound-rtp" && s.members["kind"] == "audio") { x.level = (s.members["audioLevel"] as? Double) ?: 0.0; x.packets = (s.members["packetsReceived"] as? Number)?.toLong() ?: 0; x.energy = (s.members["totalAudioEnergy"] as? Double) ?: 0.0 } else if (talk == 2 && s.type == "media-source" && ((s.members["audioLevel"] as? Double) ?: 0.0) > .02) voiceAt = SystemClock.elapsedRealtime(); if (x.level > .02) x.talkAt = SystemClock.elapsedRealtime() } } else x.level = 0.0 }
+        val t = if (hearAll) peers.values.filter { now - it.talkAt < 900 && it.vol > 0 && it.up }.map { it.id } else emptyList(); emit("talk") { put("ids", JSONArray(t)) }; if (t.isNotEmpty()) { voiceAt = now; groupAt = now }; if (t.isNotEmpty() && duck) talkUntil = maxOf(talkUntil, now + 1800); music(now < talkUntil)
     }
 
     // sound
     private val devs = object : AudioDeviceCallback() { override fun onAudioDevicesAdded(a: Array<out AudioDeviceInfo>?) = route(); override fun onAudioDevicesRemoved(a: Array<out AudioDeviceInfo>?) = route() }
-    private val HEAD = listOf(AudioDeviceInfo.TYPE_BLUETOOTH_SCO, 26 /* BLE headset */, AudioDeviceInfo.TYPE_USB_HEADSET, AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_WIRED_HEADPHONES)
     fun headset(): String? = am.getDevices(AudioManager.GET_DEVICES_OUTPUTS).filter { it.type in HEAD }.minByOrNull { HEAD.indexOf(it.type) }?.productName?.toString()
-    private fun route() { val l = line; if (l != null) { l.route(speakerOnly); return }; try {
-        if (Build.VERSION.SDK_INT >= 31) { val l = am.availableCommunicationDevices; val d = (if (speakerOnly) null else l.filter { it.type in HEAD }.minByOrNull { HEAD.indexOf(it.type) }) ?: l.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }; if (d != null) am.setCommunicationDevice(d) }
-        else @Suppress("DEPRECATION") { val l = am.getDevices(AudioManager.GET_DEVICES_OUTPUTS).map { it.type }; val bt = !speakerOnly && AudioDeviceInfo.TYPE_BLUETOOTH_SCO in l; if (bt) { am.startBluetoothSco(); am.isBluetoothScoOn = true } else { am.isBluetoothScoOn = false; am.stopBluetoothSco() }; am.isSpeakerphoneOn = !bt && (speakerOnly || l.none { it in HEAD }) }
-    } catch (e: Exception) { Log.w("BRC", "route", e) } }
-    private fun quietAudio() { am.unregisterAudioDeviceCallback(devs); music(false); if (Build.VERSION.SDK_INT >= 31) am.clearCommunicationDevice() else @Suppress("DEPRECATION") { am.isBluetoothScoOn = false; am.stopBluetoothSco(); am.isSpeakerphoneOn = false }; am.mode = AudioManager.MODE_NORMAL; try { wake?.release(); wifi?.release() } catch (_: Exception) {}; wake = null; wifi = null }
-    /** Other apps' music goes quieter while somebody talks. */
-    private fun music(low: Boolean) { if (low && duck && focus == null) { focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK).setAudioAttributes(VOICE).build(); am.requestAudioFocus(focus!!) } else if (!low) focus?.let { am.abandonAudioFocusRequest(it); focus = null } }
+    private val phoneOut by lazy { PhoneOut(ctx, am) { moved() } }
+    /** Only test copies set this: a pretend helmet. */
+    @Volatile internal var standIn: Out? = null; @Volatile internal var watch = true
+    private val helmet = Helmet({ standIn ?: phoneOut }, SystemClock::elapsedRealtime, ::jot) { b -> emit("headset") { put("on", b) } }
+    internal fun plugged() = on { if (active) route() }; internal fun moved() = on { keep(); h.postDelayed({ keep() }, 750) }
+    // the helmet record: what the helmet, the music and the volume did in the last ride. Every helmet's buttons do something else, and only the rider can press them. It stays on this phone
+    private val record = ArrayDeque<String>(); private var tunes = false; private var loud = -1
+    private fun jot(s: String) { synchronized(record) { record += java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US).format(java.util.Date()) + "  " + s; while (record.size > 80) record.removeFirst() } }
+    fun helmetRecord(): String = synchronized(record) { if (record.isNotEmpty()) record.joinToString("\n") else ctx.getSharedPreferences("brc", 0).getString("helmet", "")!! }
+    private fun jotMore() { val m = am.isMusicActive; if (m != tunes) { tunes = m; jot(if (m) "Music started" else "Music stopped") }; val v = am.getStreamVolume(AudioManager.STREAM_VOICE_CALL); if (v != loud) { if (loud >= 0) jot("Voice volume " + (if (v > loud) "up" else "down") + " to $v"); loud = v } }
+    private fun route() { val l = line; if (l != null) l.route(speakerOnly) else if (!hifi || talk > 0) helmet.route(speakerOnly) }
+
+    // Music first. A Bluetooth helmet plays music in full quality, or has its microphone open in phone-call quality, never both. So here it stays in music mode,
+    // the group is heard on top of the music, and its microphone opens only while the rider talks. Android's side of this: AudioPolicyManager.checkA2dpSuspend
+    private var wantHifi = false; @Volatile private var hifi = false; @Volatile private var talk = 0 // 0 closed, 1 opening, 2 open
+    private var talkFrom = 0L; private var voiceAt = 0L; private var groupAt = 0L
+    /** Wind can sound like a voice: when the group says nothing for this long, the mic closes anyway. */
+    internal var LONG_TALK = 60_000L
+    /** The crash question and your own mayday need the microphone until they are over. */
+    private val hold get() = left >= 0 || myMay.isNotEmpty()
+    fun musicFirst(b: Boolean) = on { if (b == wantHifi) return@on; wantHifi = b; TalkButton.use(ctx, b) }
+    fun talk(b: Boolean) = on { if (b) openMic() else if (!hold) closeMic("tap") }
+    /** The helmet's voice assistant button. False: BRC has no use for it now. */
+    fun talkKey(): Boolean { if (!active || !hifi || onCall) return false; talk(talk == 0); return true }
+    private fun openMic() { if (!hifi || !active || onCall || talk > 0) return; talk = 1; talkFrom = SystemClock.elapsedRealtime(); jot("Mic asked for"); am.mode = AudioManager.MODE_IN_COMMUNICATION; helmet.reset(); helmet.route(speakerOnly); emit("mic") { put("s", 1) }; h.postDelayed({ keep() }, 300) }
+    private fun closeMic(why: String) { if (talk == 0) return; talk = 0; micOn = false; mine?.setEnabled(false); helmet.reset(); (standIn ?: phoneOut).off(); am.mode = AudioManager.MODE_NORMAL; jot("Mic closed: $why"); emit("mic") { put("s", 0); put("why", why) }; if (why != "call") h.postDelayed({ if (active && talk == 0) beep(520, 1) }, 900) }
+    private fun tend() { if (talk == 0) return; val now = SystemClock.elapsedRealtime(); val there = !helmet.wireless(speakerOnly) || helmet.there()
+        if (talk == 1) { if (there) { talk = 2; voiceAt = now; micOn = true; mine?.setEnabled(true); jot("Mic open after %.1f seconds".format(java.util.Locale.US, (now - talkFrom) / 1000.0)); emit("mic") { put("s", 2) }; beep(980, 2) } else if (now - talkFrom > 9000 && !hold) closeMic("fail") else helmet.look(speakerOnly) }
+        else if (!there) { if (hold) helmet.look(speakerOnly) else closeMic("helmet button") } else if (!hold && (now - voiceAt > 12_000 || now - maxOf(talkFrom, groupAt) > LONG_TALK)) closeMic("quiet") }
+    /** Is the sound still in the helmet? Not in a car, and never while a phone call rings or is on: then the helmet belongs to that call. */
+    private fun keep() { if (!active || !watch || car || line != null || onCall || waiting || am.mode == AudioManager.MODE_IN_CALL || am.mode == AudioManager.MODE_RINGTONE) return
+        jotMore(); if (hifi) return tend(); if (am.mode == AudioManager.MODE_NORMAL) am.mode = AudioManager.MODE_IN_COMMUNICATION; helmet.look(speakerOnly) }
+    private fun quietAudio() { talk = 0; hifi = false; am.unregisterAudioDeviceCallback(devs); music(false); phoneOut.quiet(); helmet.reset(); ctx.getSharedPreferences("brc", 0).edit().putString("helmet", helmetRecord()).apply(); (standIn ?: phoneOut).off(); am.mode = AudioManager.MODE_NORMAL; try { wake?.release(); wifi?.release() } catch (_: Exception) {}; wake = null; wifi = null }
+    /** Other apps' music goes quieter: for alarms and road warnings, and for talking if the rider wants that. */
+    private fun music(low: Boolean) { if (low && focus == null) { focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK).setAudioAttributes(VOICE).build(); am.requestAudioFocus(focus!!) } else if (!low) focus?.let { am.abandonAudioFocusRequest(it); focus = null } }
     // In a car, a real call makes Android put the ride on hold, and it never says when that call is over. So the ride gives up its own call and waits here,
     // until the phone is quiet again and no more apps use the microphone than before (a call in another app). The rider can also say so: goOn
+    @Volatile private var recording = false // BRC's own microphone
     private var waiting = false; private var waitAt = 0L; private var free = 0; private var alone = 9
     fun goOn() = on { if (waiting && am.mode != AudioManager.MODE_IN_CALL) { waiting = false; lineAt = 0; call(); drive() } }
     internal fun carHold() = on { if (line == null || waiting) return@on; waiting = true; waitAt = SystemClock.elapsedRealtime(); free = 0; if (am.isMicrophoneMute) am.isMicrophoneMute = false; call(); h.postDelayed({ val l = line; line = null; l?.end(); lineTry = 0 }, 400); emit("wait") }
-    private fun call() { val busy = am.mode == AudioManager.MODE_IN_CALL || am.mode == AudioManager.MODE_RINGTONE && onCall; val n = am.activeRecordingConfigurations.size
+    private fun call() { val busy = am.mode == AudioManager.MODE_IN_CALL || am.mode == AudioManager.MODE_RINGTONE && onCall; val n = am.activeRecordingConfigurations.size - (if (recording) 1 else 0) // other apps only
         if (!waiting) { if (line != null) alone = minOf(alone, n) } else { free = if (!busy && line == null && n <= alone && SystemClock.elapsedRealtime() - waitAt > 3000) free + 1 else 0; if (free >= 2) { waiting = false; lineAt = 0 } }
-        val c = busy || waiting; if (c == onCall) return; onCall = c; mine?.setEnabled(micOn && !c); peers.values.forEach { volume(it) }; if (!c) { am.mode = AudioManager.MODE_IN_COMMUNICATION; route() }; emit("call") { put("on", c) } }
+        val c = busy || waiting; if (c == onCall) return; onCall = c; mine?.setEnabled(micOn && !c); peers.values.forEach { volume(it) }; if (c && hifi) closeMic("call"); if (!c && !hifi) { am.mode = AudioManager.MODE_IN_COMMUNICATION; route() }; emit("call") { put("on", c) } }
     private fun volume(x: Peer) { try { x.track?.setVolume(if (!hearAll || onCall) 0.0 else doubleArrayOf(0.0, .35, .65, 1.0, 1.8, 3.0)[x.vol]) } catch (_: Exception) {} }
-    fun mic(b: Boolean) = on { micOn = b; mine?.setEnabled(b && !onCall); tellCar() }
+    fun mic(b: Boolean) = on { if (hifi) return@on; micOn = b; mine?.setEnabled(b && !onCall); tellCar() }
     /** The ride's mute and the car's mute are one. Never while a real phone call is on: that would mute the call. */
     private fun tellCar() { val l = line ?: return; if (l.state == android.telecom.Connection.STATE_ACTIVE && !onCall && am.isMicrophoneMute == micOn) am.isMicrophoneMute = !micOn }
     fun vol(i: String, v: Int) = on { peers[i]?.let { it.vol = v.coerceIn(0, 5); volume(it) } }
@@ -374,13 +406,17 @@ object Ride {
     fun sound(speaker: Boolean, d: Boolean) = on { speakerOnly = speaker; duck = d; if (active) route() }
     private val VOICE = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()
     private val PLAIN = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()
-    fun speak(t: String): Boolean { if (!ttsOk) return false; on { if (active) { talkUntil = SystemClock.elapsedRealtime() + 1500 + t.length * 80; music(true) } }; tts?.setAudioAttributes(if (active) VOICE else PLAIN); return tts?.speak(t, TextToSpeech.QUEUE_FLUSH, null, t) == TextToSpeech.SUCCESS }
+    /** big: an alarm or a road warning. Only those make music quieter, unless the rider also wants it for talking. Also on a phone without a voice: then the beeps must be heard. */
+    fun speak(t: String, big: Boolean = false): Boolean { if (big || duck && ttsOk) on { if (active) { talkUntil = maxOf(talkUntil, SystemClock.elapsedRealtime() + 1500 + t.length * 80); music(true) } }; if (!ttsOk) return false; tts?.setAudioAttributes(sort); return tts?.speak(t, TextToSpeech.QUEUE_FLUSH, null, t) == TextToSpeech.SUCCESS }
+    /** While the helmet is in music mode, BRC's own sounds go with the music. */
+    private val sort get() = if (active && (!hifi || talk > 0)) VOICE else PLAIN
+    private val BIG = setOf("slow", "hole", "cow", "jam", "rain", "slip", "cam", "cop", "help", "puncture", "break") // the page has the same list: kinds haz, spot and urg
     private fun spoke(u: String?) = emit("spoke") { put("t", u ?: "") }
     fun hush() { tts?.stop() }
     fun beep(f: Int, n: Int) = on { val r = 16000; val one = r * 22 / 100; val s = ShortArray(one * n.coerceIn(1, 6)) { i -> val k = i % one; (11000 * sin(2 * PI * f * k / r) * Math.max(0.0, 1 - k / (one * .8))).toInt().toShort() }
-        val t = android.media.AudioTrack.Builder().setAudioAttributes(if (active) VOICE else PLAIN).setAudioFormat(AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(r).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build()).setTransferMode(android.media.AudioTrack.MODE_STATIC).setBufferSizeInBytes(s.size * 2).build(); t.write(s, 0, s.size); t.play(); h.postDelayed({ t.release() }, 250L * n + 300) }
+        val t = android.media.AudioTrack.Builder().setAudioAttributes(sort).setAudioFormat(AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(r).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build()).setTransferMode(android.media.AudioTrack.MODE_STATIC).setBufferSizeInBytes(s.size * 2).build(); t.write(s, 0, s.size); t.play(); h.postDelayed({ t.release() }, 250L * n + 300) }
     fun battery() = ctx.getSystemService(BatteryManager::class.java).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
 
     /** For a screen that opens while a ride is already on. */
-    fun state(): JSONObject { val o = JSONObject(); val l = java.util.concurrent.CountDownLatch(1); on { o.put("active", active).put("host", host).put("code", code).put("name", name).put("start", started).put("id", id).put("hostId", hostId).put("spot", spot).put("ask", left).put("askTest", trial).put("may", myMay).put("crash", feel != null).put("ear", ear?.pieces ?: -1).put("hears", ear?.ready == true).put("mic", micOn).put("line", line?.state ?: -1).put("way", line?.way ?: -1).put("call", onCall).put("mode", am.mode).put("mics", am.activeRecordingConfigurations.size).put("alone", alone).put("waiting", waiting).put("peers", JSONArray(peers.values.map { it.json().put("pos", spots[it.id]).put("packets", it.packets).put("way", it.way).put("energy", it.energy).put("level", it.level).put("unacked", it.unacked.size).put("may", if (myMay.isEmpty()) 0 else if (it.id in coming) 2 else if (it.unacked.containsKey(myMay)) 0 else 1) })); l.countDown() }; l.await(2, java.util.concurrent.TimeUnit.SECONDS); return o }
+    fun state(): JSONObject { val o = JSONObject(); val l = java.util.concurrent.CountDownLatch(1); on { o.put("active", active).put("host", host).put("code", code).put("name", name).put("start", started).put("id", id).put("hostId", hostId).put("spot", spot).put("ask", left).put("askTest", trial).put("may", myMay).put("crash", feel != null).put("ear", ear?.pieces ?: -1).put("hears", ear?.ready == true).put("mic", micOn).put("line", line?.state ?: -1).put("way", line?.way ?: -1).put("call", onCall).put("mode", am.mode).put("hifi", hifi).put("talk", talk).put("mics", am.activeRecordingConfigurations.size).put("alone", alone).put("waiting", waiting).put("peers", JSONArray(peers.values.map { it.json().put("pos", spots[it.id]).put("packets", it.packets).put("way", it.way).put("energy", it.energy).put("level", it.level).put("unacked", it.unacked.size).put("may", if (myMay.isEmpty()) 0 else if (it.id in coming) 2 else if (it.unacked.containsKey(myMay)) 0 else 1) })); l.countDown() }; l.await(2, java.util.concurrent.TimeUnit.SECONDS); return o }
 }

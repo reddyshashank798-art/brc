@@ -2,7 +2,7 @@
  {
   "name": "Ride.kt",
   "about": "Voice and messages between phones",
-  "lines": 386
+  "lines": 422
  },
  {
   "name": "Link.kt",
@@ -52,7 +52,7 @@
  {
   "name": "MainActivity.kt",
   "about": "The app window",
-  "lines": 107
+  "lines": 111
  },
  {
   "name": "app.js",
@@ -62,7 +62,7 @@
  {
   "name": "real.js",
   "about": "Connects the screens to real riders",
-  "lines": 181
+  "lines": 189
  },
  {
   "name": "place.js",

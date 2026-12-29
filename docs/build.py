@@ -83,9 +83,11 @@ with zipfile.ZipFile(site / 'brc-source.zip', 'w', zipfile.ZIP_DEFLATED) as z:
     names = z.namelist()
 assert not [n for n in names if 'keystore' in n], 'the signing key must stay private'
 assert b'firebasedatabase.app' not in zipfile.ZipFile(site / 'brc-source.zip').read('brc/brc-android/gradle.properties'), 'our online address must stay out'
-apk = root / 'BRC-0.9.1.apk'
+apk = root / 'BRC-0.9.2.apk'
+# links in emails that were already sent: they give the newest app
+SENT = ['BRC-0.9.1.apk']
 for old in site.glob('BRC-*.apk'):
-    if old.name != apk.name: old.unlink()
+    if old.name != apk.name and old.name not in SENT: old.unlink()
 if apk.exists():
-    shutil.copy(apk, site / apk.name)
+    for name in [apk.name, *SENT]: shutil.copy(apk, site / name)
 print('project file:', len(names), 'files')

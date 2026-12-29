@@ -20,6 +20,8 @@ class TestReceiver : BroadcastReceiver() {
         i.getStringExtra("car")?.let { if (it != "look") CarScreen.press(it); Log.i("BRCT", "$tag ${CarScreen.tell()}") }
         // plays another calling app: opens the microphone the way such an app does
         i.getStringExtra("listen")?.let { if (it == "1") { @android.annotation.SuppressLint("MissingPermission") val r = android.media.AudioRecord(android.media.MediaRecorder.AudioSource.VOICE_COMMUNICATION, 16000, android.media.AudioFormat.CHANNEL_IN_MONO, android.media.AudioFormat.ENCODING_PCM_16BIT, 32000); r.startRecording(); other = r } else { other?.stop(); other?.release(); other = null } }
+        // the pretend helmet: "new,<android 12 rules 1/0>,<ms to connect>", then button, refuse,<n>, gone, back, look, none
+        i.getStringExtra("helmet")?.let { x -> val v = x.split(","); val f = Ride.standIn as? FakeHelmet; when (v[0]) { "new" -> { Ride.standIn = FakeHelmet(v[1] == "1", v[2].toLong()); Ride.plugged() }; "button" -> { f?.press(); Ride.moved() }; "refuse" -> f?.refuse = v[1].toInt(); "gone" -> { f?.plug(false); Ride.plugged() }; "back" -> { f?.plug(true); Ride.plugged() }; "none" -> { Ride.standIn = null; Ride.plugged() }; "watch" -> Ride.watch = v[1] == "1"; "long" -> Ride.LONG_TALK = v[1].toLong() }; Log.i("BRCT", "$tag ${(Ride.standIn as? FakeHelmet)?.tell()}") }
         i.getStringExtra("closed")?.let { Ride.ui = null }
         i.getStringExtra("fall")?.let { Ride.ask(false) }
         i.getStringExtra("far")?.let { Ride.farOnly = it == "1" }
