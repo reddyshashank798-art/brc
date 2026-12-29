@@ -207,7 +207,8 @@ const near = (el, start, list) => { let up = false; new IntersectionObserver(l =
 near($('.trio'), phones.trio, ['yash', 'sak', 'summs']);
 
 // ---------- the live map, from night to day ----------
-const light = $('#light'), shine = () => { light.parentNode.parentNode.style.setProperty('--day', light.value + '%'); fill(light) }; light.addEventListener('input', shine); shine();
+// the line sits over the slider's handle; a word goes away when its side has no room
+const light = $('#light'), sides = $$('.shift span'), shine = () => { const v = +light.value; light.closest('.mapshot').style.setProperty('--day', v + '%'); sides[0].classList.toggle('off', v < 16); sides[1].classList.toggle('off', v > 80); fill(light) }; light.addEventListener('input', shine); shine();
 
 // ---------- signs ----------
 const ORDER = ['stop', 'haz', 'crew', 'urg', 'spot'];
