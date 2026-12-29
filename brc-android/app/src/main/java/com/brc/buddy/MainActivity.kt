@@ -79,6 +79,8 @@ class MainActivity : Activity() {
         @JavascriptInterface fun mic(b: Boolean) { Ride.mic(b) }
         @JavascriptInterface fun vol(id: String, v: Int) { Ride.vol(id, v) }
         @JavascriptInterface fun hear(b: Boolean) { Ride.hear(b) }
+        @JavascriptInterface fun again(id: String) { Ride.again(id) }
+        @JavascriptInterface fun againStop() { Ride.stopAgain() }
         @JavascriptInterface fun sound(speaker: Boolean, duck: Boolean) { Ride.sound(speaker, duck) }
         /** Music first: the helmet keeps playing music in full quality, and its microphone opens only for talking. */
         @JavascriptInterface fun musicFirst(b: Boolean) { Ride.musicFirst(b) }

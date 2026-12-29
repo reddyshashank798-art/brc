@@ -35,7 +35,7 @@ object Ride {
         var n = ""; var c = ""; var y = ""; var v = "" // v: the avatar, ten digits
         var pc: PeerConnection? = null; var dc: DataChannel? = null; var g = ""; var offerer = false; var up = false
         var remote = false; var fresh = false; val wait = ArrayList<IceCandidate>(); val unacked = LinkedHashMap<String, JSONObject>()
-        var track: AudioTrack? = null; var vol = 3; var level = 0.0; var packets = 0L; var energy = 0.0
+        var track: AudioTrack? = null; @Volatile var vol = 3; var level = 0.0; var packets = 0L; var energy = 0.0
         var ever = false; var told = false; var way = ""; var downAt = SystemClock.elapsedRealtime(); var offerAt = 0L; var tries = 0; var talkAt = 0L
         fun json() = JSONObject().put("id", id).put("n", n).put("c", c).put("y", y).put("v", v).put("up", up)
     }
@@ -59,7 +59,7 @@ object Ride {
     var code = ""; private set
     private var hostId = ""; private var name = ""; private var started = 0L; private var meInfo = JSONObject()
     private val approved = HashSet<String>(); private val banned = HashSet<String>(); private val pending = HashMap<String, JSONObject>()
-    private var link: Link? = null; private var finder: Finder? = null; private var micOn = false; private var hearAll = true
+    private var link: Link? = null; private var finder: Finder? = null; private var micOn = false; @Volatile private var hearAll = true
     private val seen = LinkedHashSet<String>()
 
     // where everybody is: sent straight to the group, only while the ride is on, and forgotten when it ends
@@ -168,26 +168,55 @@ object Ride {
         if (onCall) { ear?.forget(); return }
         when (w) {
             // without a headset, and in a car, the microphone also hears your friends from the speaker
-            Ear.WAKE -> if (friend && (headset() == null || car)) ear?.forget() else { beep(880, 1); emit("ear") { put("what", w) } }
+            Ear.WAKE -> if ((friend || replay != null) && (headset() == null || car)) ear?.forget() else { beep(880, 1); emit("ear") { put("what", w) } }
             Ear.NOTHING -> { if (left < 0) beep(330, 1); emit("ear") { put("what", w) } }
             "fine" -> fine()
+            "again" -> { emit("ear") { put("what", w) }; again() }
             "help" -> if (left >= 0) help(false) else ask(false)
             else -> if (ui != null) emit("ear") { put("what", w) } else if (signs.has(w)) { val t = signs.getString(w); say("", JSONObject().put("k", "msg").put("m", w).put("say", t)); speak(t) } else speak("Open BRC to do that.")
         }
     }
 
+    // "say again": the last words of the others, from this phone's memory (Again.kt), or the last sign if that came after them
+    private val again = Again(SystemClock::elapsedRealtime); private var sign = ""; private var signAt = 0L; private var signBig = false
+    private class Replay(val t: android.media.AudioTrack, val who: List<String>, val then: String) { @Volatile var go = true }
+    private var replay: Replay? = null
+    /** Only test copies keep this: what was played last. */
+    @Volatile internal var played: Again.Bit? = null
+    fun again(who: String = "") = on {
+        if (!active || onCall) return@on; noAgain(); val now = SystemClock.elapsedRealtime(); val spoke = again.last(who); val signed = who.isEmpty() && signAt > spoke && now - signAt < Again.KEEP
+        // a sign right after somebody spoke: first the words, then the sign
+        val b = if (signed && signAt - spoke > 15_000) null else again.say(who)
+        Log.i("BRC", "again: " + if (b == null) (if (signed) "sign" else "nothing") else "${b.ms} ms${if (signed) " and sign" else ""}"); if (b == null) { emit("again") { put("s", if (signed) "sign" else "none") }; if (signed) speak(sign, signBig) else if (ui == null) speak("Nobody spoke in the last two minutes."); return@on }
+        val t = try { android.media.AudioTrack.Builder().setAudioAttributes(sort).setAudioFormat(AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(b.rate).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build()).setTransferMode(android.media.AudioTrack.MODE_STREAM).setBufferSizeInBytes(b.rate / 2 * 2).build() } catch (e: Exception) { Log.w("BRC", "again $e"); return@on }
+        val p = Replay(t, b.who, if (signed) sign else ""); replay = p; if (BuildConfig.DEBUG) played = b
+        // the rider asked for it: music goes quieter, the others go into the background, and without a headset the group does not get its own words back
+        talkUntil = maxOf(talkUntil, now + b.ms + 400); music(true); peers.values.forEach { volume(it) }; micGo()
+        emit("again") { put("s", "on"); put("ids", JSONArray(b.who)); put("ms", b.ms) }
+        kotlin.concurrent.thread(isDaemon = true, name = "again") {
+            try { t.play(); var i = 0; val step = b.rate / 25; while (p.go && i < b.pcm.size) { val n = t.write(b.pcm, i, minOf(step, b.pcm.size - i)); if (n < 0) break; i += n }
+                if (p.go) { t.stop(); var w = 0; while (p.go && t.playbackHeadPosition < i && w++ < 60) Thread.sleep(20) } } catch (e: Exception) { Log.w("BRC", "again $e") }
+            try { t.release() } catch (_: Exception) {}
+            on { if (replay === p) { noAgain(); if (p.then.isNotEmpty() && active) speak(p.then, signBig) } } }
+    }
+    fun stopAgain() = on { noAgain() }
+    private fun noAgain() { val p = replay ?: return; replay = null; p.go = false; try { p.t.pause(); p.t.flush() } catch (_: Exception) {}; talkUntil = 0; peers.values.forEach { volume(it) }; micGo(); emit("again") { put("s", "off") } }
+    private fun micGo() { mine?.setEnabled(micOn && !onCall && !(replay != null && headset() == null && !car)) }
+
     // somebody in a car: the ride is a phone call for the car (CarLine.kt)
-    private var line: CarLine.Line? = null; private var lineTry = 0; private var lineAt = 0L; private var carMuted = false
+    private var line: CarLine.Line? = null; private var lineTry = 0; private var lineAt = 0L; private var carMuted = false; private var lineSince = 0L; private var mutedAt = 0L
     val car get() = meInfo.optString("y") == "car"
     private fun drive() { val go = car && active && started > 0; val now = SystemClock.elapsedRealtime()
         if (go && line == null && !waiting && !onCall && (lineAt == 0L || now - lineAt > minOf(60_000L, 6000L shl lineTry))) { lineTry++; lineAt = now; CarLine.open(ctx, name.ifEmpty { "BRC" }) } else if (!go) hangLine() }
     private fun hangLine() { val l = line; line = null; lineTry = 0; lineAt = 0; waiting = false; alone = 9; if (l != null) { l.end(); if (am.isMicrophoneMute) am.isMicrophoneMute = false }; carMuted = false }
     internal fun lineOpen(l: CarLine.Line?) = on { if (l == null) return@on; if (!active || !car || line != null) { l.end(); return@on }; line = l; lineTry = 0; carMuted = false; h.postDelayed({ if (line === l) answered(l) }, 1500) }
     /** Only once Android knows this call (it has told us where the sound goes). A moment earlier, its own "dialling" can arrive last and stay, and then a real phone call ends the ride instead of pausing it. */
-    private fun answered(l: CarLine.Line) { if (l.state == android.telecom.Connection.STATE_ACTIVE || l.state == android.telecom.Connection.STATE_HOLDING || l.state == android.telecom.Connection.STATE_DISCONNECTED) return; l.setActive(); route(); tellCar(); for (t in longArrayOf(1000, 2500)) h.postDelayed({ if (line === l) tellCar() }, t) } // again: when a call starts, Android sets its own mute, sometimes after ours
+    private fun answered(l: CarLine.Line) { if (l.state == android.telecom.Connection.STATE_ACTIVE || l.state == android.telecom.Connection.STATE_HOLDING || l.state == android.telecom.Connection.STATE_DISCONNECTED) return; l.setActive(); lineSince = SystemClock.elapsedRealtime(); route(); tellCar(); for (t in longArrayOf(1000, 2500)) h.postDelayed({ if (line === l) tellCar() }, t) } // again: when a call starts, Android sets its own mute, sometimes after ours
     /** The car's mute button, or another way to hear the ride. */
-    internal fun carSound(muted: Boolean, newWays: Boolean) = on { answered(line ?: return@on); if (newWays) route(); if (onCall || line?.state != android.telecom.Connection.STATE_ACTIVE) return@on; if (muted == carMuted) return@on; carMuted = muted; if (muted != micOn) return@on
-        micOn = !muted; mine?.setEnabled(micOn && !onCall); if (ui != null) emit("mute") { put("on", muted) } else speak(if (muted) "You are muted." else "Your mic is on.") }
+    internal fun carSound(muted: Boolean, newWays: Boolean) = on { answered(line ?: return@on); if (newWays) route(); if (onCall || line?.state != android.telecom.Connection.STATE_ACTIVE) return@on; if (muted == carMuted) return@on; carMuted = muted; val now = SystemClock.elapsedRealtime(); if (muted) mutedAt = now; if (muted != micOn) return@on
+        // a new line is still "dialling" for Android, and that switches its mute off by itself, a moment after BRC switched it on. No driver is that quick: whoever was muted before a phone call stays muted after it
+        if (!muted && now - lineSince < 3000 && now - mutedAt < 350) { h.postDelayed({ if (line != null) tellCar() }, 200); return@on }
+        micOn = !muted; micGo(); if (ui != null) emit("mute") { put("on", muted) } else speak(if (muted) "You are muted." else "Your mic is on.") }
     /** The car's hang-up button leaves the ride, like the button on the notification. */
     internal fun carHangUp() = on { if (line == null) return@on; speak("You left the ride."); h.postDelayed({ leave(); emit("left") }, 1200) }
 
@@ -233,7 +262,7 @@ object Ride {
     }
     fun leave() = on { if (active) { raw(null, JSONObject().put("k", "bye")); h.postDelayed({ if (active) stop() }, 250) } }
     private fun stop() {
-        active = false; hangLine(); where?.stop(); where = null; feel?.stop(); feel = null; ear?.close(); ear = null; if (left >= 0) calm("ok"); myMay = ""; spot = null; spots.clear(); cams.parked(); h.removeCallbacks(loop); link?.close(true, peers.values.none { it.up }); link = null; finder?.stop(); peers.values.forEach { shut(it) }; peers.clear(); seen.clear(); started = 0; onCall = false
+        active = false; noAgain(); again.forget(); signAt = 0; hangLine(); where?.stop(); where = null; feel?.stop(); feel = null; ear?.close(); ear = null; if (left >= 0) calm("ok"); myMay = ""; spot = null; spots.clear(); cams.parked(); h.removeCallbacks(loop); link?.close(true, peers.values.none { it.up }); link = null; finder?.stop(); peers.values.forEach { shut(it) }; peers.clear(); seen.clear(); started = 0; onCall = false
         mine?.dispose(); mine = null; src?.dispose(); src = null; fac?.dispose(); fac = null; adm?.release(); adm = null; quietAudio()
         ctx.stopService(Intent(ctx, RideService::class.java))
     }
@@ -269,7 +298,7 @@ object Ride {
     }
     fun allow(i: String, yes: Boolean) = on { val p = pending.remove(i); if (p != null) { if (yes) accept(p) else { banned += i; send(i, JSONObject().put("t", "no")) } } }
     fun kick(i: String) = on { banned += i; approved -= i; raw(null, JSONObject().put("k", "kick").put("who", i)); h.postDelayed({ drop(i) }, 300) }
-    private fun drop(i: String) { spots -= i; peers.remove(i)?.let { shut(it); emit("gone") { put("id", i) } } }
+    private fun drop(i: String) { spots -= i; again.forget(i); peers.remove(i)?.let { shut(it); emit("gone") { put("id", i) } } }
     private fun shut(x: Peer) { x.up = false; x.track = null; x.dc?.let { try { it.unregisterObserver(); it.dispose() } catch (_: Exception) {} }; x.dc = null; x.pc?.let { try { it.dispose() } catch (_: Exception) {} }; x.pc = null; x.remote = false; x.wait.clear() }
 
     // voice: every phone is joined to every other phone, so nobody is the weak point
@@ -294,7 +323,7 @@ object Ride {
         val pc = f.createPeerConnection(cfg, object : PeerConnection.Observer {
             override fun onIceCandidate(c: IceCandidate) = on { if (x.g == g) send(x.id, JSONObject().put("t", "ice").put("g", g).put("m", c.sdpMid).put("i", c.sdpMLineIndex).put("c", c.sdp)) }
             override fun onDataChannel(d: DataChannel) = on { if (x.g == g) wire(x, d) }
-            override fun onAddTrack(r: RtpReceiver, s: Array<out MediaStream>) = on { if (x.g == g) { x.track = r.track() as? AudioTrack; volume(x) } }
+            override fun onAddTrack(r: RtpReceiver, s: Array<out MediaStream>) = on { if (x.g == g) { x.track = r.track() as? AudioTrack; volume(x); x.track?.addSink { b, bits, rate, ch, n, _ -> if (bits == 16 && hearAll && x.vol > 0) { val a = b.order(java.nio.ByteOrder.nativeOrder()).asShortBuffer(); again.hear(x.id, ShortArray(minOf(n, a.remaining() / ch)) { a.get(it * ch) }, rate) } } } }
             override fun onSignalingChange(s: PeerConnection.SignalingState) {} override fun onIceConnectionChange(s: PeerConnection.IceConnectionState) {} override fun onIceConnectionReceivingChange(b: Boolean) {} override fun onIceGatheringChange(s: PeerConnection.IceGatheringState) {}
             override fun onIceCandidatesRemoved(c: Array<out IceCandidate>) {} override fun onAddStream(s: MediaStream) {} override fun onRemoveStream(s: MediaStream) {} override fun onRenegotiationNeeded() {}
         }) ?: return null
@@ -345,6 +374,7 @@ object Ride {
                 if (o.optString("k") == "mre" && o.optString("to") == myMay) coming += x.id
                 if (o.optString("k") == "start") { started = o.optLong("at0", System.currentTimeMillis()); locate() }
                 if (o.optString("k") == "pos") spots[x.id] = o.put("at", System.currentTimeMillis()) else if (o.optString("k") == "nopos") spots -= x.id
+                if (o.has("say")) { sign = x.n + ". " + o.optString("say").take(80); signAt = SystemClock.elapsedRealtime(); signBig = o.optString("k") == "may" || o.optString("m") in BIG }
                 val f = ui; if (f != null) emit("msg") { put("id", x.id); put("o", o) } else if (o.has("say")) speak(x.n + ". " + o.optString("say").take(80), o.optString("k") == "may" || o.optString("m") in BIG)
                 if (o.optString("k") == "may" && !visible) RideService.alarm(ctx, x.n, o.has("auto"))
                 if (o.optString("k") == "mayend") RideService.calm(ctx, 2) } }
@@ -397,7 +427,7 @@ object Ride {
     private fun openMic() { if (!hifi || !active || onCall || talk > 0) return; talk = 1; talkFrom = SystemClock.elapsedRealtime(); jot("Mic asked for"); am.mode = AudioManager.MODE_IN_COMMUNICATION; helmet.reset(); helmet.route(speakerOnly); emit("mic") { put("s", 1) }; h.postDelayed({ keep() }, 300) }
     private fun closeMic(why: String) { if (talk == 0) return; talk = 0; micOn = false; mine?.setEnabled(false); helmet.reset(); (standIn ?: phoneOut).off(); am.mode = AudioManager.MODE_NORMAL; jot("Mic closed: $why"); emit("mic") { put("s", 0); put("why", why) }; if (why != "call") h.postDelayed({ if (active && talk == 0) beep(520, 1) }, 900) }
     private fun tend() { if (talk == 0) return; val now = SystemClock.elapsedRealtime(); val there = !helmet.wireless(speakerOnly) || helmet.there()
-        if (talk == 1) { if (there) { talk = 2; voiceAt = now; micOn = true; mine?.setEnabled(true); jot("Mic open after %.1f seconds".format(java.util.Locale.US, (now - talkFrom) / 1000.0)); emit("mic") { put("s", 2) }; beep(980, 2) } else if (now - talkFrom > 9000 && !hold) closeMic("fail") else helmet.look(speakerOnly) }
+        if (talk == 1) { if (there) { talk = 2; voiceAt = now; micOn = true; micGo(); jot("Mic open after %.1f seconds".format(java.util.Locale.US, (now - talkFrom) / 1000.0)); emit("mic") { put("s", 2) }; beep(980, 2) } else if (now - talkFrom > 9000 && !hold) closeMic("fail") else helmet.look(speakerOnly) }
         else if (!there) { if (hold) helmet.look(speakerOnly) else closeMic("helmet button") } else if (!hold && (now - voiceAt > 12_000 || now - maxOf(talkFrom, groupAt) > LONG_TALK)) closeMic("quiet") }
     /** Is the sound still in the helmet? Not in a car, and never while a phone call rings or is on: then the helmet belongs to that call. */
     private fun keep() { if (!active || !watch || car || line != null || onCall || waiting || am.mode == AudioManager.MODE_IN_CALL || am.mode == AudioManager.MODE_RINGTONE) return
@@ -413,9 +443,9 @@ object Ride {
     internal fun carHold() = on { if (line == null || waiting) return@on; waiting = true; waitAt = SystemClock.elapsedRealtime(); free = 0; if (am.isMicrophoneMute) am.isMicrophoneMute = false; call(); h.postDelayed({ val l = line; line = null; l?.end(); lineTry = 0 }, 400); emit("wait") }
     private fun call() { val busy = am.mode == AudioManager.MODE_IN_CALL || am.mode == AudioManager.MODE_RINGTONE && onCall; val n = am.activeRecordingConfigurations.size - (if (recording) 1 else 0) // other apps only
         if (!waiting) { if (line != null) alone = minOf(alone, n) } else { free = if (!busy && line == null && n <= alone && SystemClock.elapsedRealtime() - waitAt > 3000) free + 1 else 0; if (free >= 2) { waiting = false; lineAt = 0 } }
-        val c = busy || waiting; if (c == onCall) return; onCall = c; mine?.setEnabled(micOn && !c); peers.values.forEach { volume(it) }; if (c && hifi) closeMic("call"); if (!c && !hifi) { am.mode = AudioManager.MODE_IN_COMMUNICATION; route() }; emit("call") { put("on", c) } }
-    private fun volume(x: Peer) { try { x.track?.setVolume(if (!hearAll || onCall) 0.0 else doubleArrayOf(0.0, .35, .65, 1.0, 1.8, 3.0)[x.vol]) } catch (_: Exception) {} }
-    fun mic(b: Boolean) = on { if (hifi) return@on; micOn = b; mine?.setEnabled(b && !onCall); tellCar() }
+        val c = busy || waiting; if (c == onCall) return; onCall = c; micGo(); peers.values.forEach { volume(it) }; if (c && hifi) closeMic("call"); if (!c && !hifi) { am.mode = AudioManager.MODE_IN_COMMUNICATION; route() }; emit("call") { put("on", c) } }
+    private fun volume(x: Peer) { try { x.track?.setVolume(if (!hearAll || onCall) 0.0 else doubleArrayOf(0.0, .35, .65, 1.0, 1.8, 3.0)[x.vol] * (if (replay != null) .3 else 1.0)) } catch (_: Exception) {} }
+    fun mic(b: Boolean) = on { if (hifi) return@on; micOn = b; micGo(); tellCar() }
     /** The ride's mute and the car's mute are one. Never while a real phone call is on: that would mute the call. */
     private fun tellCar() { val l = line ?: return; if (l.state == android.telecom.Connection.STATE_ACTIVE && !onCall && am.isMicrophoneMute == micOn) am.isMicrophoneMute = !micOn }
     fun vol(i: String, v: Int) = on { peers[i]?.let { it.vol = v.coerceIn(0, 5); volume(it) } }
@@ -424,7 +454,7 @@ object Ride {
     private val VOICE = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()
     private val PLAIN = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()
     /** big: an alarm or a road warning. Only those make music quieter, unless the rider also wants it for talking. Also on a phone without a voice: then the beeps must be heard. */
-    fun speak(t: String, big: Boolean = false): Boolean { if (big || duck && ttsOk) on { if (active) { talkUntil = maxOf(talkUntil, SystemClock.elapsedRealtime() + 1500 + t.length * 80); music(true) } }; if (!ttsOk) return false; tts?.setAudioAttributes(sort); return tts?.speak(t, TextToSpeech.QUEUE_FLUSH, null, t) == TextToSpeech.SUCCESS }
+    fun speak(t: String, big: Boolean = false): Boolean { on { val p = replay; if (p != null) { if (big) noAgain() else { try { p.t.setVolume(.25f) } catch (_: Exception) {}; h.postDelayed({ if (replay === p) try { p.t.setVolume(1f) } catch (_: Exception) {} }, 900L + t.length * 70) } } }; if (big || duck && ttsOk) on { if (active) { talkUntil = maxOf(talkUntil, SystemClock.elapsedRealtime() + 1500 + t.length * 80); music(true) } }; if (!ttsOk) return false; tts?.setAudioAttributes(sort); return tts?.speak(t, TextToSpeech.QUEUE_FLUSH, null, t) == TextToSpeech.SUCCESS }
     /** While the helmet is in music mode, BRC's own sounds go with the music. */
     private val sort get() = if (active && (!hifi || talk > 0)) VOICE else PLAIN
     private val BIG = setOf("slow", "hole", "cow", "jam", "rain", "slip", "cam", "cop", "help", "puncture", "break") // the page has the same list: kinds haz, spot and urg
@@ -435,5 +465,5 @@ object Ride {
     fun battery() = ctx.getSystemService(BatteryManager::class.java).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
 
     /** For a screen that opens while a ride is already on. */
-    fun state(): JSONObject { val o = JSONObject(); val l = java.util.concurrent.CountDownLatch(1); on { o.put("active", active).put("host", host).put("code", code).put("name", name).put("start", started).put("id", id).put("hostId", hostId).put("spot", spot).put("ask", left).put("askTest", trial).put("may", myMay).put("crash", feel != null).put("ear", ear?.pieces ?: -1).put("hears", ear?.ready == true).put("mic", micOn).put("line", line?.state ?: -1).put("way", line?.way ?: -1).put("call", onCall).put("mode", am.mode).put("hifi", hifi).put("talk", talk).put("mics", am.activeRecordingConfigurations.size).put("alone", alone).put("waiting", waiting).put("peers", JSONArray(peers.values.map { it.json().put("pos", spots[it.id]).put("packets", it.packets).put("way", it.way).put("energy", it.energy).put("level", it.level).put("unacked", it.unacked.size).put("may", if (myMay.isEmpty()) 0 else if (it.id in coming) 2 else if (it.unacked.containsKey(myMay)) 0 else 1) })); l.countDown() }; l.await(2, java.util.concurrent.TimeUnit.SECONDS); return o }
+    fun state(): JSONObject { val o = JSONObject(); val l = java.util.concurrent.CountDownLatch(1); on { o.put("active", active).put("host", host).put("code", code).put("name", name).put("start", started).put("id", id).put("hostId", hostId).put("spot", spot).put("ask", left).put("askTest", trial).put("may", myMay).put("crash", feel != null).put("ear", ear?.pieces ?: -1).put("hears", ear?.ready == true).put("mic", micOn).put("line", line?.state ?: -1).put("way", line?.way ?: -1).put("call", onCall).put("mode", am.mode).put("hifi", hifi).put("talk", talk).put("mics", am.activeRecordingConfigurations.size).put("alone", alone).put("waiting", waiting).put("again", replay != null).put("peers", JSONArray(peers.values.map { it.json().put("pos", spots[it.id]).put("packets", it.packets).put("way", it.way).put("energy", it.energy).put("level", it.level).put("unacked", it.unacked.size).put("may", if (myMay.isEmpty()) 0 else if (it.id in coming) 2 else if (it.unacked.containsKey(myMay)) 0 else 1) })); l.countDown() }; l.await(2, java.util.concurrent.TimeUnit.SECONDS); return o }
 }

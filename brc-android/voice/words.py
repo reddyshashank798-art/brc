@@ -12,7 +12,8 @@ COMMANDS = {
     'cam': ['SPEED CAMERA', 'CAMERA AHEAD'], 'cop': ['POLICE AHEAD', 'COPS AHEAD'], 'roll': ['ROLL CALL', 'IS EVERYONE OKAY'], 'wait': ['WAIT FOR ME', 'PLEASE WAIT'],
     'regroup': ['REGROUP', 'COME TOGETHER'], 'left': ['TURN LEFT'], 'right': ['TURN RIGHT'], 'uturn': ['WRONG WAY', 'TURN BACK'], 'flat': ['PUNCTURE', 'FLAT TIRE'],
     'bike': ['BIKE PROBLEM', 'BREAKDOWN'], 'ill': ['FEELING UNWELL', 'FEELING SICK'], 'mute': ['MUTE ME'], 'unmute': ['UNMUTE ME'],
-    'help': ['I NEED HELP', 'MAYDAY MAYDAY', 'MAYDAY', 'HELP ME', 'GET HELP'], 'cancel': ['CANCEL THAT', 'CANCEL MESSAGE']}
+    'help': ['I NEED HELP', 'MAYDAY MAYDAY', 'MAYDAY', 'HELP ME', 'GET HELP'], 'cancel': ['CANCEL THAT', 'CANCEL MESSAGE'],
+    'again': ['SAY AGAIN', 'SAY THAT AGAIN', 'REPEAT THAT', 'WHAT DID THEY SAY', 'PLAY THAT AGAIN', 'HEAR AGAIN', 'HEAR THAT AGAIN']}
 # only while BRC asks "Are you OK?" after a fall. "Fine" stops a mayday, so it must be much clearer (#) than "help"
 ANSWERS = {'help': ['I NEED HELP', 'MAYDAY MAYDAY', 'MAYDAY', 'HELP ME', 'GET HELP'], 'fine': [('I AM FINE', .25, 0), ('I AM OKAY', .25, 0)]}
 
