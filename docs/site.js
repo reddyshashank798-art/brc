@@ -14,7 +14,7 @@ window.Sound = (() => {
   return {
     wake,
     beep(f = 880, n = 1) { if (!wake()) return; for (let i = 0; i < n; i++) { const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime + i * .22; o.frequency.value = f; g.gain.setValueAtTime(.09, t); g.gain.exponentialRampToValueAtTime(.001, t + .18); o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + .2) } },
-    say(text, volume = 1, end) { try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.volume = volume; u.lang = 'en-IN'; if (end) u.onend = u.onerror = end; speechSynthesis.speak(u) } catch { end?.() } },
+    say(text, volume = 1, end, voice) { try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.volume = volume; u.lang = voice?.lang || 'en-IN'; if (voice) u.voice = voice; if (end) u.onend = u.onerror = end; speechSynthesis.speak(u) } catch { end?.() } },
     blow(level) {
       if (!wake()) return; const t = ctx.currentTime;
       if (!wind) {
@@ -29,8 +29,8 @@ window.Sound = (() => {
 })();
 
 // ---------- one signal colour for the whole site ----------
-let signal = '#e9b31a';
-const tintSite = c => { signal = c; const n = parseInt(c.slice(1), 16), dark = (n >> 16) * .3 + (n >> 8 & 255) * .59 + (n & 255) * .11 < 105; document.documentElement.style.setProperty('--sig', c); document.documentElement.style.setProperty('--sig-ink', dark ? '#ffffff' : '#0a0c0e'); road.tint(c) };
+let signal = '#e9b31a', dress = () => {};
+const tintSite = c => { signal = c; const n = parseInt(c.slice(1), 16), dark = (n >> 16) * .3 + (n >> 8 & 255) * .59 + (n & 255) * .11 < 105; document.documentElement.style.setProperty('--sig', c); document.documentElement.style.setProperty('--sig-ink', dark ? '#ffffff' : '#0a0c0e'); road.tint(c); dress() };
 
 // ---------- the road follows the scroll ----------
 const apart = $('#apart'), answer = $('#answer'), get = $('#get'), trio = $('.trio'), xray = $('.xray'), steps = $$('.step'), gapEl = $('#gap'), nav = $('#nav');
@@ -48,7 +48,7 @@ function scroll() {
   const h = innerHeight, max = document.documentElement.scrollHeight - h; nav.style.setProperty('--p', max > 0 ? scrollY / max : 0);
   let cur = tones[0]; for (const s of tones) if (s.getBoundingClientRect().top <= 40) cur = s;
   nav.className = cur.classList.contains('ice') ? 'ice' : cur.classList.contains('sig') ? 'sig' : '';
-  const back = { apart: ['top', 'apart', 'shout'], cost: ['cost'], phones: ['answer', 'inside', 'phones', 'map', 'signs'], make: ['make', 'source'], today: ['today', 'ask'] };
+  const back = { apart: ['top', 'apart', 'shout'], cost: ['cost'], phones: ['answer', 'inside', 'phones', 'map', 'signs'], make: ['make', 'source'], today: ['today', 'ask'], soon: ['soon'] };
   for (const a of links) a.classList.toggle('on', cur.id !== 'top' && !!back[a.hash.slice(1)]?.includes(cur.id));
   // the side phones slide out from behind the middle one
   if (!calm) trio.style.setProperty('--out', clamp((h * .98 - trio.getBoundingClientRect().top) / (h * .5)).toFixed(3));
@@ -259,6 +259,32 @@ async function open(name) {
 const files = $('.files'); files.addEventListener('click', e => { const b = e.target.closest('button'); if (b) open(b.dataset.f) });
 new IntersectionObserver((l, o) => { if (!l.at(-1).isIntersecting) return; o.disconnect(); fetch('source/files.json').then(r => r.json()).then(list => { files.innerHTML = list.map(f => `<button data-f="${esc(f.name)}"><b>${esc(f.name)}</b><small>${esc(f.about)}</small></button>`).join(''); open(list[0].name) }).catch(() => $('#ftext').textContent = 'The code could not be loaded. Check your connection.') }, { rootMargin: '600px' }).observe($('.reader'));
 $('#fcopy').addEventListener('click', e => copyText(e.currentTarget, texts[shown] || '', 'Copy'));
+
+// ---------- what's coming: the avatar maker of the next version (avatar.js is the app's own drawing) ----------
+if (typeof AVA === 'undefined') $('.fit').hidden = true; else {
+  const CLOSE = { face: [3.1, 68], hair: [2.7, 66], glasses: [3.1, 68], body: [1, 0], shoulders: [1.8, 150], thighs: [1.75, 318], legs: [1, 0] }, fig = $('#fig'), racks = $('#racks'), tabs = $('.parts7'); // how close, and which height is in the middle
+  const RIDERS = ['5332042333', '0104115223', '2246003322', '4305050223', '0403021214', '1121304331'].filter(AVA.read); let me = AVA.read(RIDERS[0]), part = 'body', turn = 0, up = false;
+  const view = () => { const [z, y] = CLOSE[part], o = (AVA.dy(me) + y - 42) / 508 * 100; return z === 1 ? 'transform:none' : `transform-origin:50% ${o.toFixed(2)}%;transform:translateY(${(50 - o).toFixed(2)}%) scale(${z})` };
+  const box = { shoulders: [52, 92, 136, 118], thighs: [58, 244, 124, 108], body: [28, 96, 184, 176] };
+  const tiles = (k, names) => `<div class="rack">${names.map((n, i) => { const o = { ...me, [k]: i }, b = box[k]; return `<button data-k="${k}" data-i="${i}" aria-pressed="${me[k] === i}">${AVA.svg(o, signal, /face|beard|hair|glasses/.test(k) ? 'head' : 'whole', b ? `${b[0]} ${AVA.dy(o) + b[1]} ${b[2]} ${b[3]}` : '')}<span>${n}</span></button>` }).join('')}</div>`;
+  const tins = (k, list, names) => `<div class="tins">${list.map((c, i) => `<button class="dot" data-k="${k}" data-i="${i}" style="--c:${c}" aria-pressed="${me[k] === i}" aria-label="${names[i]}"></button>`).join('')}</div>`;
+  const draw = () => { if (!up) return; const names = AVA.PARTS.find(p => p[0] === part)[2]; fig.innerHTML = AVA.svg(me, signal); fig.style.cssText = view(); tabs.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.p === part));
+    racks.innerHTML = part === 'face' ? `<div><p>Skin</p>${tins('skin', AVA.SKIN, AVA.TONE)}</div><div><p>Shape</p>${tiles('face', names)}</div><div><p>Beard</p>${tiles('beard', AVA.BEARD)}</div>` : part === 'hair' ? `<div><p>Colour</p>${tins('tint', AVA.HAIRC, AVA.TINT)}</div><div><p>Style</p>${tiles('hair', names)}</div>` : tiles(part, names) };
+  dress = draw; tabs.innerHTML = AVA.PARTS.map(p => `<button data-p="${p[0]}">${p[1]}</button>`).join('');
+  tabs.addEventListener('click', e => { const b = e.target.closest('button'); if (b) { part = b.dataset.p; draw(); tabs.scrollTo({ left: b.offsetLeft - tabs.offsetLeft - (tabs.clientWidth - b.offsetWidth) / 2, behavior: calm ? 'auto' : 'smooth' }) } });
+  racks.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; me = { ...me, [b.dataset.k]: +b.dataset.i }; draw(); racks.querySelector(`[data-k=${b.dataset.k}][data-i="${b.dataset.i}"]`).focus({ preventScroll: true }) });
+  $('#anyone').addEventListener('click', () => { me = AVA.read(RIDERS[++turn % RIDERS.length]); part = 'body'; draw() });
+  new IntersectionObserver((l, o) => { if (l.at(-1).isIntersecting) { o.disconnect(); up = true; draw() } }, { rootMargin: '700px 0px' }).observe($('.fit'));
+}
+{ // the voices of this visitor's own device: one for each kind of English, as the app does it
+  const list = $('#voices'), KIND = [['IN', 'Indian'], ['GB', 'British'], ['US', 'American'], ['AU', 'Australian'], ['IE', 'Irish'], ['ZA', 'South African']], JOKE = /albert|bad news|bahh|bells|boing|bubbles|cellos|good news|jester|organ|superstar|trinoids|whisper|wobble|zarvox|fred|junior|ralph|kathy|eddy|flo|grandma|grandpa|reed|rocko|sandy|shelley/i; let found = [], live = -1;
+  const show = () => { list.innerHTML = found.map((v, i) => `<button data-i="${i}" aria-pressed="${i === live}">${ic(i === live ? 'stop' : 'play_arrow')}${v.kind} English</button>`).join(''); $('#vnote').textContent = found.length ? 'These voices come from the device you’re using now. Your phone may have others.' : 'This browser has no English voices to play here. Your phone very likely does.' };
+  const look = () => { let all = []; try { all = speechSynthesis.getVoices().filter(v => !JOKE.test(v.name)) } catch {} const at = (v, c) => v.lang.replace('_', '-').toUpperCase().startsWith('EN-' + c);
+    found = KIND.map(([c, kind]) => { const l = all.filter(v => at(v, c)), voice = l.find(v => v.localService) || l[0]; return voice && { kind, voice } }).filter(Boolean).slice(0, 5); show() };
+  list.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const i = +b.dataset.i; if (live === i) { live = -1; try { speechSynthesis.cancel() } catch {} return show() }
+    live = i; show(); list.children[i].focus({ preventScroll: true }); Sound.say('Speed camera in 300 metres. Yash is low on fuel.', 1, () => { if (live === i) { live = -1; show() } }, found[i].voice) });
+  look(); try { speechSynthesis.addEventListener('voiceschanged', () => { if (live < 0) look() }) } catch {}
+}
 
 // ---------- downloads: only offered where the files really are ----------
 const there = (link, gone) => fetch(link.getAttribute('href'), { method: 'HEAD' }).then(r => { if (!r.ok || /html/.test(r.headers.get('content-type') || '')) throw 0 }).catch(() => { link.style.display = 'none'; gone?.() });

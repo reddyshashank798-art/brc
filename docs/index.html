@@ -18,7 +18,7 @@
 
 <header id="nav">
   <a class="brand" href="#top" aria-label="BRC, back to the top"><svg viewBox="80 60 352 396" aria-hidden="true"><use href="#crest"/></svg><b>BRC</b></a>
-  <nav aria-label="Page"><a href="#apart">The problem</a><a href="#cost">The cost</a><a href="#phones">The app</a><a href="#make">Make it yours</a><a href="#today">What works</a></nav>
+  <nav aria-label="Page"><a href="#apart">The problem</a><a href="#cost">The cost</a><a href="#phones">The app</a><a href="#make">Make it yours</a><a href="#today">What works</a><a href="#soon" class="wide">What’s coming</a></nav>
   <a class="btn small" href="#get">Get the app</a>
   <i id="bar"></i>
 </header>
@@ -225,9 +225,34 @@
     <ol class="how"><li><b>Install it on each phone.</b> Android warns that it isn’t from the Play Store. Allow it.</li><li><b>Start a ride.</b> Send the ride code to your friends, for example on WhatsApp.</li><li><b>They type the code.</b> You’re all on the line. No signal? Share one rider’s hotspot first.</li></ol>
   </div>
 </section>
+
+<section id="soon" class="dark">
+  <div class="wrap">
+    <div class="head"><h2>What’s coming next.</h2><p>None of this is in version 0.9.3 yet. It will be added to the app in later versions, each part when it works well. You can try the first two here.</p></div>
+    <div class="fit">
+      <div class="stand"><div id="fig"></div></div>
+      <div class="closet">
+        <h3>Your own avatar <span class="mark">Being tested</span></h3>
+        <p>Your group sees your face instead of two letters. It has seven parts with a few choices each, and wears your BRC colour.</p>
+        <button class="btn line" id="anyone">Show me another rider</button>
+        <div class="parts7" role="group" aria-label="Part of the avatar"></div>
+        <div id="racks"></div>
+      </div>
+    </div>
+    <div class="speak">
+      <div><h3>Choose BRC’s voice <span class="mark">Being tested</span></h3><p>BRC reads signs and warnings aloud. You’ll pick who speaks, from up to five English voices that are already on your phone.</p></div>
+      <div><div class="moves" id="voices" role="group" aria-label="Hear a voice"></div><p class="src" id="vnote"></p></div>
+    </div>
+    <ul class="later">
+      <li><h3>BRC on the car’s own screen <span class="mark plan">Planned</span></h3><p>Someone who follows in a car can already join, as a phone call. Later, the map and the signs should show on the car’s display too. Google only allows that for apps from its Play Store, so BRC has to get in there first.</p></li>
+      <li><h3>Road tests <span class="mark plan">Planned</span></h3><p>Real rides, with real intercoms and real wind. What we learn there decides what we fix first.</p></li>
+      <li><h3>The finished version <span class="mark plan">Planned</span></h3><p>When the road tests go well, BRC stops being a test version. It stays free, and the code stays open.</p></li>
+    </ul>
+  </div>
+</section>
 </main>
 
-<footer class="dark"><div class="wrap"><svg viewBox="80 60 352 396" aria-hidden="true"><use href="#crest"/></svg><p><b>BRC: Bike Radio Channel</b><br>Free and open source, under the MIT licence.</p><nav aria-label="Footer"><a href="#source">Source code</a><a href="https://github.com/reddyshashank798-art/brc" rel="noopener">GitHub</a><a href="#today">What works</a><a href="#ask">Questions</a><a href="#top">Back to the top</a></nav></div></footer>
+<footer class="dark"><div class="wrap"><svg viewBox="80 60 352 396" aria-hidden="true"><use href="#crest"/></svg><p><b>BRC: Bike Radio Channel</b><br>Free and open source, under the MIT licence.</p><nav aria-label="Footer"><a href="#source">Source code</a><a href="https://github.com/reddyshashank798-art/brc" rel="noopener">GitHub</a><a href="#today">What works</a><a href="#ask">Questions</a><a href="#soon">What’s coming</a><a href="#top">Back to the top</a></nav></div></footer>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><g id="crest">
 <path fill="currentColor" fill-rule="evenodd" d="M256 76L416 112V262C416 344 346 404 256 440C166 404 96 344 96 262V112ZM256 98L396 129V262C396 332 334 384 256 417C178 384 116 332 116 262V129Z"/><path fill="var(--sig)" d="M132.500 255H379.500V263H132.500Z"/><path fill="currentColor" fill-rule="evenodd" d="M242 286H270L300 374L256 397L212 374ZM253 302H259L260 324H252ZM251 340H261L262 368H250Z"/>
@@ -237,6 +262,7 @@
 <script src="road.js"></script>
 <script src="app/signs.js"></script>
 <script src="phones.js"></script>
+<script src="avatar.js"></script>
 <script src="site.js"></script>
 </body>
 </html>
