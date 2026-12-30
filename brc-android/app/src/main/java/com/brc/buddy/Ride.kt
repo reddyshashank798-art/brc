@@ -248,13 +248,16 @@ object Ride {
         // tells Android that this ride now does, or no longer does, use the location
         if (visible) try { ctx.startForegroundService(Intent(ctx, RideService::class.java)) } catch (e: Exception) { Log.w("BRC", "service", e) }
     }
+    /** The metres ridden in this ride, for "far behind" (far.js). In steps of 25, so the wandering place of a standing bike does not count. */
+    private var ridden = 0.0; private var mark: android.location.Location? = null
+    private fun count(l: android.location.Location): Int { val m = mark; if (l.accuracy <= 60 || m == null) { val d = m?.distanceTo(l) ?: 0f; if (m == null || d > 25) { ridden += d; mark = android.location.Location(l) } }; return ridden.toInt() }
     /** Only the test copies set this, so that several copies on one phone can be in different places. */
     @Volatile var pretend = false
     internal fun fix(l: android.location.Location) {
         if (where == null) return
         if (l.hasSpeed()) { feel?.speed(l.speed); if (left >= 0 && !trial) { rolling = if (l.speed > 4.2f) rolling + 1 else 0; if (rolling >= 2) { calm("riding"); speak("You are riding on. No alert was sent.") } } }
         val now = SystemClock.elapsedRealtime(); val old = spot; val moving = l.hasBearing() && l.speed > 1.5f
-        val o = JSONObject().put("k", "pos").put("soft", true).put("la", Math.round(l.latitude * 1e5) / 1e5).put("lo", Math.round(l.longitude * 1e5) / 1e5).put("ac", l.accuracy.toInt()).put("sp", Math.round(l.speed * 10) / 10.0).put("br", if (moving) l.bearing.toInt() else -1).put("at", System.currentTimeMillis())
+        val o = JSONObject().put("k", "pos").put("soft", true).put("la", Math.round(l.latitude * 1e5) / 1e5).put("lo", Math.round(l.longitude * 1e5) / 1e5).put("ac", l.accuracy.toInt()).put("sp", Math.round(l.speed * 10) / 10.0).put("br", if (moving) l.bearing.toInt() else -1).put("od", count(l)).put("at", System.currentTimeMillis())
         spot = o; emit("here") { put("o", o) }
         cams.fix(l.latitude, l.longitude, l.speed.toDouble(), if (moving) l.bearing.toDouble() else -1.0, l.accuracy.toDouble()).forEach { near(it) }
         val step = FloatArray(1); if (old != null) android.location.Location.distanceBetween(old.getDouble("la"), old.getDouble("lo"), l.latitude, l.longitude, step)
@@ -262,7 +265,7 @@ object Ride {
     }
     fun leave() = on { if (active) { raw(null, JSONObject().put("k", "bye")); h.postDelayed({ if (active) stop() }, 250) } }
     private fun stop() {
-        active = false; noAgain(); again.forget(); signAt = 0; hangLine(); where?.stop(); where = null; feel?.stop(); feel = null; ear?.close(); ear = null; if (left >= 0) calm("ok"); myMay = ""; spot = null; spots.clear(); cams.parked(); h.removeCallbacks(loop); link?.close(true, peers.values.none { it.up }); link = null; finder?.stop(); peers.values.forEach { shut(it) }; peers.clear(); seen.clear(); started = 0; onCall = false
+        active = false; noAgain(); again.forget(); signAt = 0; ridden = 0.0; mark = null; hangLine(); where?.stop(); where = null; feel?.stop(); feel = null; ear?.close(); ear = null; if (left >= 0) calm("ok"); myMay = ""; spot = null; spots.clear(); cams.parked(); h.removeCallbacks(loop); link?.close(true, peers.values.none { it.up }); link = null; finder?.stop(); peers.values.forEach { shut(it) }; peers.clear(); seen.clear(); started = 0; onCall = false
         mine?.dispose(); mine = null; src?.dispose(); src = null; fac?.dispose(); fac = null; adm?.release(); adm = null; quietAudio()
         ctx.stopService(Intent(ctx, RideService::class.java))
     }
@@ -454,7 +457,7 @@ object Ride {
     private val VOICE = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()
     private val PLAIN = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()
     /** big: an alarm or a road warning. Only those make music quieter, unless the rider also wants it for talking. Also on a phone without a voice: then the beeps must be heard. */
-    fun speak(t: String, big: Boolean = false): Boolean { on { val p = replay; if (p != null) { if (big) noAgain() else { try { p.t.setVolume(.25f) } catch (_: Exception) {}; h.postDelayed({ if (replay === p) try { p.t.setVolume(1f) } catch (_: Exception) {} }, 900L + t.length * 70) } } }; if (big || duck && ttsOk) on { if (active) { talkUntil = maxOf(talkUntil, SystemClock.elapsedRealtime() + 1500 + t.length * 80); music(true) } }; if (!ttsOk) return false; tts?.setAudioAttributes(sort); return tts?.speak(t, TextToSpeech.QUEUE_FLUSH, null, t) == TextToSpeech.SUCCESS }
+    fun speak(t: String, big: Boolean = false): Boolean { on { val p = replay; if (p != null) { if (big) noAgain() else { try { p.t.setVolume(.25f) } catch (_: Exception) {}; h.postDelayed({ if (replay === p) try { p.t.setVolume(1f) } catch (_: Exception) {} }, 900L + t.length * 70) } } }; if (big || duck && ttsOk) on { if (active) { talkUntil = maxOf(talkUntil, SystemClock.elapsedRealtime() + 1500 + t.length * 80); music(true) } }; if (BuildConfig.DEBUG) Log.i("BRC", "speaks: $t"); if (!ttsOk) return false; tts?.setAudioAttributes(sort); return tts?.speak(t, TextToSpeech.QUEUE_FLUSH, null, t) == TextToSpeech.SUCCESS }
     /** While the helmet is in music mode, BRC's own sounds go with the music. */
     private val sort get() = if (active && (!hifi || talk > 0)) VOICE else PLAIN
     private val BIG = setOf("slow", "hole", "cow", "jam", "rain", "slip", "cam", "cop", "help", "puncture", "break") // the page has the same list: kinds haz, spot and urg

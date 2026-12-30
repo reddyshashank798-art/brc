@@ -26,8 +26,10 @@ const sideOf = r => {
   if (was !== will) return r.s = will < was ? 1 : -1; if (r.s) return r.s; const c = course(); if (c === null) return 0; const x = Math.cos((towards(here, r.p) - c) * RAD); return Math.abs(x) < .3 ? 0 : Math.sign(x)
 };
 const ago = t => { const s = (Date.now() - t) / 1000; return s < SOON / 1000 ? '' : s < 90 ? '1 min ago' : s < 5400 ? Math.round(s / 60) + ' min ago' : Math.round(s / 3600) + ' h ago' };
-const gapTo = (p, s = 0) => { const d = metres(here, p); return d < 25 ? 'Next to you' : dist(d / 1000) + ['&nbsp;behind', '&nbsp;away', '&nbsp;ahead'][s + 1] };
-away = r => { if (!r.p || !here) return ''; const t = ago(r.p.t); return gapTo(r.p, sideOf(r)).replace('&nbsp;', ' ') + (t ? ', ' + t : '') };
+// the distance by road, once far.js knows it; until then as the crow flies
+const byRoad = r => Math.max(metres(here, r.p), Math.abs(r.road || 0)), sideR = r => Math.abs(r.road || 0) > 40 ? Math.sign(r.road) : sideOf(r);
+const gapTo = (p, s = 0, m = 0) => { const d = Math.max(metres(here, p), m); return d < 25 ? 'Next to you' : dist(d / 1000) + ['&nbsp;behind', '&nbsp;away', '&nbsp;ahead'][s + 1] };
+away = r => { if (!r.p || !here) return ''; const t = ago(r.p.t); return gapTo(r.p, sideR(r), byRoad(r)).replace('&nbsp;', ' ') + (t ? ', ' + t : '') };
 const byId2 = i => S.crew.find(r => r.id === i), sharing = () => !!opt.loc && JSON.parse(N.where()).allowed;
 
 // ask once, before the first ride
@@ -42,9 +44,9 @@ E.placed = e => { if (!e.ok) { opt.loc = false; store.set('opt', opt); toast('Lo
 if (sharing()) N.showMe(true);
 
 // news about places
-E.here = e => { here = okPlace(e.o) ? { ...e.o, t: Date.now() } : null; if (here) step1(track, here); if (here && here.br >= 0) facing = here.br; refresh(); if (here && meet && !atMeet && metres(here, meet) < 80) { atMeet = true; if (S.v === 'ride') { beep(740, 2); say('You are at the meeting point.'); toast('You are at the meeting point') } } };
-const learn = (r, o) => { if (okPlace(o)) step1(r.track ||= [], o); if (okPlace(o)) r.p = { la: o.la, lo: o.lo, br: Number.isFinite(o.br) ? o.br : -1, sp: +o.sp || 0, t: Number.isFinite(o.at) ? Math.min(o.at, Date.now()) : Date.now() } };
-M.pos = (r, o) => { learn(r, o); refresh() }; M.nopos = r => { r.p = null; r.track = []; r.s = 0; refresh(1) };
+E.here = e => { here = okPlace(e.o) ? { ...e.o, t: Date.now() } : null; if (here) step1(track, here); if (here && here.br >= 0) facing = here.br; refresh(); farLook(); if (here && meet && !atMeet && metres(here, meet) < 80) { atMeet = true; if (S.v === 'ride') { beep(740, 2); say('You are at the meeting point.'); toast('You are at the meeting point') } } };
+const learn = (r, o) => { if (okPlace(o)) step1(r.track ||= [], o); if (okPlace(o)) r.p = { la: o.la, lo: o.lo, br: Number.isFinite(o.br) ? o.br : -1, sp: +o.sp || 0, od: Number.isFinite(o.od) ? o.od : NaN, t: Number.isFinite(o.at) ? Math.min(o.at, Date.now()) : Date.now() } };
+M.pos = (r, o) => { learn(r, o); refresh(); farLook() }; M.nopos = r => { r.p = null; r.track = []; r.s = 0; refresh(1) };
 const up0 = E.up; E.up = e => { up0(e); if (meet?.mine) tell1(e.id, { k: 'meet', la: meet.la, lo: meet.lo, soft: true }) };
 const gone0 = E.gone; E.gone = e => { gone0(e); refresh(1) };
 
@@ -52,9 +54,9 @@ const gone0 = E.gone; E.gone = e => { gone0(e); refresh(1) };
 let lineWas = '';
 function refresh(now) {
   if (S.v !== 'ride') return;
-  for (const r of S.crew) if (r.p && here) { const d = metres(here, r.p) / 1000, s = sideOf(r), k = (s || Math.sign(r.k) || -1) * Math.max(.01, d); if (Math.abs(k - r.k) > .02) r.k = k }
+  for (const r of S.crew) if (r.p && here) { const d = byRoad(r) / 1000, s = sideR(r), k = (s || Math.sign(r.k) || -1) * Math.max(.01, d); if (Math.abs(k - r.k) > .02) r.k = k }
   const order = line().map(r => r.n).join(); if (now || order !== lineWas) { lineWas = order; if (S.view === 'road') pack() }
-  if (S.view === 'road') for (const r of S.crew) { const e = $(`.pack [data-r="${CSS.escape(r.n)}"] small`), t = r.off ? lost(r) : ic('chat') + esc(away(r).split(',')[0] || 'Message'); if (e && e._t !== t) e.innerHTML = e._t = t }
+  if (S.view === 'road') for (const r of S.crew) { const e = $(`.pack [data-r="${CSS.escape(r.n)}"] small`), t = r.off ? lost(r) : ic('chat') + esc(away(r).split(',')[0] || 'Message'); if (e && e._t !== t) e.innerHTML = e._t = t; e?.closest('.r')?.classList.toggle('gone1', !!r.fa) }
   const me1 = $('.pack [data-r="_me"] small'), v = here && here.sp > 1.5 ? kmhOf(here.sp) : '&nbsp;'; if (me1 && me1._t !== v) me1.innerHTML = me1._t = v;
   chart()
 }
@@ -66,7 +68,7 @@ chart = () => {
   if (S.v !== 'ride' || S.view !== 'map') return;
   const m = $('#map'); if (!$('#gl')) { m.innerHTML = `<div id="gl"></div><div class="tower" aria-label="Riders"></div><div id="mno"></div><p id="osm">OpenFreeMap © OpenMapTiles<br>Data from OpenStreetMap</p><button id="fm" data-a="wide" aria-label="Bigger map"></button><div id="zm"><button data-a="zoom:1" aria-label="Zoom in">${ic('add')}</button><button data-a="zoom:-1" aria-label="Zoom out">${ic('remove')}</button><button data-a="zoom:0" aria-label="Show the whole group">${ic('groups')}</button></div>`; loadMap() }
   $('#fm').innerHTML = ic(S.wide ? 'close_fullscreen' : 'open_in_full');
-  const l = [...S.crew].sort((a, b) => b.k - a.k), t = l.map(r => `<button data-a="rider:${esc(r.n)}"><i style="background:${r.c}"></i><span>${esc(r.n)}</span><em>${r.off ? 'No signal' : r.p ? ago(r.p.t) || (here ? gapTo(r.p, sideOf(r)) : 'On the map') : 'Location off'}</em></button>`).join('') + (meet ? `<button class="meet" data-a="sheet:meet2">${ic('flag_circle')}<span>Meet</span><em>${here ? gapTo(meet) : 'On the map'}</em></button>` : ''), w = $('.tower'); if (w._h !== t) w.innerHTML = w._h = t;
+  const l = [...S.crew].sort((a, b) => b.k - a.k), t = l.map(r => `<button data-a="rider:${esc(r.n)}"><i style="background:${r.c}"></i><span>${esc(r.n)}</span><em>${r.off ? 'No signal' : r.p ? ago(r.p.t) || (here ? gapTo(r.p, sideR(r), byRoad(r)) : 'On the map') : 'Location off'}</em></button>`).join('') + (meet ? `<button class="meet" data-a="sheet:meet2">${ic('flag_circle')}<span>Meet</span><em>${here ? gapTo(meet) : 'On the map'}</em></button>` : ''), w = $('.tower'); if (w._h !== t) w.innerHTML = w._h = t;
   const st = JSON.parse(N.where()), no = !opt.loc || !st.allowed ? ['Your group can’t see you', 'Show me', 'placeTog'] : !st.on ? ['Location is switched off on this phone', 'Turn on', 'placeSet'] : !here ? ['Finding where you are…'] : !st.net ? ['No internet, so some of the map is missing'] : null, h = no ? `<span>${no[0]}</span>${no[1] ? `<button data-a="${no[2]}">${no[1]}</button>` : ''}` : '', e = $('#mno'); if (e._h !== h) e.innerHTML = e._h = h;
   // back online: fetch the pictures that were missing
   if (st.net && !netWas) try { gl?.refreshTiles('openmaptiles') } catch {}

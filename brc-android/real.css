@@ -30,3 +30,4 @@
 /* "Hear again" sits next to the two warnings: each button as wide as its words, the rest shared */
 .flip{transform:scaleX(-1)}.ride .spots{display:flex}.ride .spots button{flex:1 1 auto;white-space:nowrap;padding-inline:4px;gap:8px}#ag .i{font-size:23px;color:var(--ice)}#ag[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--ice);color:var(--ice)}.once .tag{color:var(--ice)}
 @media(max-width:350px){.ride .spots{gap:6px}.ride .spots button{font-size:13px;gap:5px}.ride .spots .sign{font-size:24px}}
+.gone1 small{color:var(--yel)!important}

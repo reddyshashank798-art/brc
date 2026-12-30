@@ -48,9 +48,10 @@ class Cams(private val file: File?, private val clock: () -> Long = System::curr
 
     // the road behind this phone
     private fun step(la: Double, lo: Double) { val l = trail.lastOrNull(); val d = if (l == null) 1e9 else far(l[0], l[1], la, lo); if (d > 1500) trail.clear(); if (d < 15) return; if (d < 1500) odo += d; trail += doubleArrayOf(la, lo); if (trail.size > 160) trail.subList(0, 40).clear() }
-    /** The last kilometre: a point every 40 metres, and one in every bend. Right after the start only the direction of travel is known: one point 30 metres back. */
+    /** The last kilometre: a point every 40 metres, and one in every bend. Right after the start only the direction of travel is known: one point 30 metres back.
+     *  A jump, as after a tunnel, ends it: nobody knows the road there, and the other phones refuse a point that far away. */
     fun way(la: Double, lo: Double, br: Double): DoubleArray { val o = arrayListOf(la, lo); var a = la; var b = lo; var all = 0.0; var dir: Double? = null
-        for (i in trail.indices.reversed()) { val p = trail[i]; val d = far(a, b, p[0], p[1]); if (d < 15) continue; val c = course(a, b, p[0], p[1]); if (d < 40 && (dir == null || turn(c, dir) < 20)) continue; o += p[0]; o += p[1]; a = p[0]; b = p[1]; dir = c; all += d; if (all > 1000 || o.size >= 98) break }
+        for (i in trail.indices.reversed()) { val p = trail[i]; val d = far(a, b, p[0], p[1]); if (d < 15) continue; if (d > 400 || far(la, lo, p[0], p[1]) > 1400) break; val c = course(a, b, p[0], p[1]); if (d < 40 && (dir == null || turn(c, dir) < 20)) continue; o += p[0]; o += p[1]; a = p[0]; b = p[1]; dir = c; all += d; if (all > 1000 || o.size >= 98) break }
         if (o.size == 2 && br >= 0) { o += la - 30 * cos(br * PI / 180) / R; o += lo - 30 * sin(br * PI / 180) / (R * cos(la * PI / 180)) }; return o.toDoubleArray() }
 
     private fun at(m: String, la: Double, lo: Double, within: Double) = places.filter { it.m == m }.map { p -> p to p.ways.minOf { far(it[0], it[1], la, lo) } }.filter { it.second < within }.minByOrNull { it.second }?.first
