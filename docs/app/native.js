@@ -54,7 +54,9 @@
     speak: text => { up('speak', { text }); setTimeout(() => ev({ e: 'spoke' }), 700 + text.length * 55); return true },
     beep: (f, n) => up('beep', { f, n }),
     where: () => '{"allowed":true,"on":true,"net":true}', askPlace: () => ev({ e: 'placed', ok: true }), goTo: () => ev({ e: 'nomaps' }), showMe() {}, placeSettings() {},
+    voices: () => ev({ e: 'voices', now: '', list: [] }), voice() {}, moreVoices() {},
     updateLook: asked => { if (asked) ev({ e: 'update', s: 'none' }) }, updateGet() {}, updateAllow() {}, updatePage() {},
+    trip: () => '{}', picture: () => ev({ e: 'pic', ok: false }), again: () => ev({ e: 'again', s: 'none' }), againStop: () => {},
     musicFirst() {}, helmetRecord: () => '', talk: b => { if (!b) return ev({ e: 'mic', s: 0, why: 'tap' }); ev({ e: 'mic', s: 1 }); setTimeout(() => ev({ e: 'mic', s: 2 }), 900) },
     vol() {}, sound() {}, hush() {}, awake() {}, keep() {}, min() {}, appSettings() {}
   };

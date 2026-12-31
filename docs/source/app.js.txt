@@ -25,6 +25,7 @@ const MSG = [
 ['slip', 'haz', 'water', 'Slippery road', 'Slippery road.'],
 ['cam', 'spot', 'speed_camera', 'Speed camera', 'Speed camera here.'],
 ['cop', 'spot', 'local_police', 'Cops', 'Cops here.'],
+['ready', 'crew', 'thumb_up', 'Ready to go?', 'Ready to go?'],
 ['roll', 'crew', 'how_to_reg', 'All OK?', 'Roll call. Is everyone OK?'],
 ['wait', 'crew', 'front_hand', 'Wait for me', 'Wait for me.'],
 ['regroup', 'crew', 'groups', 'Regroup', 'Regroup. Let us come together.'],
@@ -49,7 +50,7 @@ let S = { v: 'home', code: '4827', name: '', crew: [], start: 0, log: [], muted:
 let vols = store.get('vol', {}); const vol = n => vols[n] ?? 3;
 const all = () => [...MSG, ...own.map(o => [o.id, 'own', 'chat', o.t, o.t])], find = id => all().find(m => m[0] === id);
 const kind = m => m[1] === 'own' ? 'crew' : m[1], sign = m => `<span class="sign ${kind(m)}">${ic(m[2])}</span>`;
-const ini = (n, c) => `<span class="av" style="--c:${c}" aria-hidden="true">${esc([...n].slice(0, 2).join(''))}</span>`;
+let ini = (n, c) => `<span class="av" style="--c:${c}" aria-hidden="true">${esc([...n].slice(0, 2).join(''))}</span>`;
 const two = n => String(n).padStart(2, '0');
 const clock = ms => { const s = Math.max(0, Math.round(ms / 1000)), h = s / 3600 | 0; return (h ? h + ':' + two((s / 60 | 0) % 60) : (s / 60 | 0)) + ':' + two(s % 60) };
 const dist = k => { const a = Math.abs(k); return opt.unit === 'km' ? (a < 1 ? Math.round(a * 100) * 10 + ' m' : a.toFixed(1) + ' km') : (a * .621).toFixed(1) + ' mi' };

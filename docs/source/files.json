@@ -2,7 +2,7 @@
  {
   "name": "Ride.kt",
   "about": "Voice and messages between phones",
-  "lines": 423
+  "lines": 487
  },
  {
   "name": "Link.kt",
@@ -17,17 +17,17 @@
  {
   "name": "Ear.kt",
   "about": "Listens for \u201cHey buddy\u201d",
-  "lines": 71
+  "lines": 75
  },
  {
   "name": "words.py",
   "about": "Every phrase BRC understands",
-  "lines": 63
+  "lines": 64
  },
  {
   "name": "Cams.kt",
   "about": "Remembers speed cameras and warns in time",
-  "lines": 119
+  "lines": 120
  },
  {
   "name": "CarLine.kt",
@@ -52,27 +52,62 @@
  {
   "name": "MainActivity.kt",
   "about": "The app window",
-  "lines": 118
+  "lines": 133
  },
  {
   "name": "app.js",
   "about": "Every screen, sign and button",
-  "lines": 469
+  "lines": 470
  },
  {
   "name": "real.js",
   "about": "Connects the screens to real riders",
-  "lines": 211
+  "lines": 224
  },
  {
   "name": "place.js",
   "about": "The live map and distances",
-  "lines": 169
+  "lines": 172
+ },
+ {
+  "name": "far.js",
+  "about": "Notices when somebody lost the group",
+  "lines": 75
+ },
+ {
+  "name": "way.js",
+  "about": "Which way did they go?",
+  "lines": 114
+ },
+ {
+  "name": "ready.js",
+  "about": "The head count before riding off",
+  "lines": 23
+ },
+ {
+  "name": "card.js",
+  "about": "The ride card, and what BRC never does",
+  "lines": 51
+ },
+ {
+  "name": "Trip.kt",
+  "about": "What the ride card needs, only in memory",
+  "lines": 28
+ },
+ {
+  "name": "Again.kt",
+  "about": "Hear again: the last words, only in memory",
+  "lines": 58
  },
  {
   "name": "coms.js",
   "about": "What the buttons of each intercom do",
   "lines": 37
+ },
+ {
+  "name": "avatar.js",
+  "about": "The avatar and its maker",
+  "lines": 140
  },
  {
   "name": "art.js",
@@ -82,12 +117,12 @@
  {
   "name": "build.gradle.kts",
   "about": "How the app is put together",
-  "lines": 63
+  "lines": 68
  },
  {
   "name": "README.md",
   "about": "How to build your own version",
-  "lines": 23
+  "lines": 26
  },
  {
   "name": "LICENSE",

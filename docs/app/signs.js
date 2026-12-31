@@ -17,6 +17,7 @@ const SIGNS = [
 ['slip', 'haz', 'water', 'Slippery road', 'Slippery road.'],
 ['cam', 'spot', 'speed_camera', 'Speed camera', 'Speed camera here.'],
 ['cop', 'spot', 'local_police', 'Cops', 'Cops here.'],
+['ready', 'crew', 'thumb_up', 'Ready to go?', 'Ready to go?'],
 ['roll', 'crew', 'how_to_reg', 'All OK?', 'Roll call. Is everyone OK?'],
 ['wait', 'crew', 'front_hand', 'Wait for me', 'Wait for me.'],
 ['regroup', 'crew', 'groups', 'Regroup', 'Regroup. Let us come together.'],

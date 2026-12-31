@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Puts the app's real screens and its source code into the website. Run it again after changing the app:  python3 build.py"""
-import hashlib, json, re, shutil
+import hashlib, json, re, shutil, sys
 from pathlib import Path
 
 site = Path(__file__).resolve().parent
@@ -11,11 +11,20 @@ def once(text, find, put):
     assert text.count(find) == 1, f'expected once: {find}'
     return text.replace(find, put)
 
+# 0. the drawing of the avatar, for "What's coming". It only shows a preview, so it may also be taken from a beta:  python3 build.py avatar
+draw = (android / 'avatar.js').read_text().split('\n// where the avatar is seen', 1)
+assert len(draw) == 2
+(site / 'avatar.js').write_text('// made by build.py from brc-android/avatar.js\n' + draw[0])
+if 'avatar' in sys.argv[1:]: raise SystemExit('avatar.js written, nothing else touched')
+
+# a beta stays on this Mac: nothing on the website may change while the app says it is one
+assert '-' not in re.search(r'versionName = .*\?: "([^"]+)"', (android / 'app/build.gradle.kts').read_text())[1], 'BRC is a beta now, so the website is not built. Give it a normal version number first'
+
 # 1. the app itself: the same steps as the Android build, plus the website's stand-in for the phone
 out = site / 'app'
 shutil.rmtree(out, ignore_errors=True)
 (out / 'fonts').mkdir(parents=True)
-real = once(once((android / 'real.js').read_text(), '//PLACE\n', (android / 'place.js').read_text()), '//COMS\n', (android / 'coms.js').read_text())
+real = once(once((android / 'real.js').read_text(), '//PLACE\n', '\n'.join((android / f).read_text() for f in ('place.js', 'far.js', 'way.js', 'ready.js', 'card.js'))), '//COMS\n', (android / 'coms.js').read_text() + '\n' + (android / 'avatar.js').read_text())
 js = once((app / 'app.js').read_text(), '//REAL\n', real + (site / 'embed/hooks.js').read_text())
 (out / 'app.js').write_text(once(js, 'const hot = window.claude?.hot;', 'const hot = null; // these phones start in a ride, never from saved state\n'))
 for name in ('art.js', 'map.js'):
@@ -51,7 +60,14 @@ code = [
     ('app.js', app / 'app.js', 'Every screen, sign and button'),
     ('real.js', android / 'real.js', 'Connects the screens to real riders'),
     ('place.js', android / 'place.js', 'The live map and distances'),
+    ('far.js', android / 'far.js', 'Notices when somebody lost the group'),
+    ('way.js', android / 'way.js', 'Which way did they go?'),
+    ('ready.js', android / 'ready.js', 'The head count before riding off'),
+    ('card.js', android / 'card.js', 'The ride card, and what BRC never does'),
+    ('Trip.kt', android / kt / 'Trip.kt', 'What the ride card needs, only in memory'),
+    ('Again.kt', android / kt / 'Again.kt', 'Hear again: the last words, only in memory'),
     ('coms.js', android / 'coms.js', 'What the buttons of each intercom do'),
+    ('avatar.js', android / 'avatar.js', 'The avatar and its maker'),
     ('art.js', app / 'art.js', 'The bikes and the moving road'),
     ('build.gradle.kts', android / 'app/build.gradle.kts', 'How the app is put together'),
     ('README.md', android / 'README.md', 'How to build your own version'),
@@ -84,11 +100,11 @@ with zipfile.ZipFile(site / 'brc-source.zip', 'w', zipfile.ZIP_DEFLATED) as z:
     names = z.namelist()
 assert not [n for n in names if 'keystore' in n], 'the signing key must stay private'
 assert b'firebasedatabase.app' not in zipfile.ZipFile(site / 'brc-source.zip').read('brc/brc-android/gradle.properties'), 'our online address must stay out'
-apk = root / 'BRC-0.9.3.apk'
+apk = root / 'BRC-0.9.9.apk'
 # links in emails that were already sent: they give the newest app
 # shown in the popup on phones that have an older version
-NEWS = ['New versions now show up here, inside BRC', 'Your intercom: what the buttons do on BluArmor, Cardo, Sena, EJEAS, Lexin and Edyell', 'Music first keeps your music in full quality while you hear the group', 'Sound comes back to your helmet after its play and pause button']
-SENT = ['BRC-0.9.1.apk', 'BRC-0.9.2.apk']
+NEWS = ['A new logo: the leaning B', 'Which way did they go? BRC tells you when you missed the turning your group took', 'Ready to go? A head count before you leave a stop, and a warning if somebody is left behind', 'BRC says it when a rider falls far behind, measured by road', 'Hear again: the last words of your group once more, by tap or by voice', 'Your own avatar, a choice of voices for BRC, and a private ride card']
+SENT = ['BRC-0.9.1.apk', 'BRC-0.9.2.apk', 'BRC-0.9.3.apk']
 for old in site.glob('BRC-*.apk'):
     if old.name != apk.name and old.name not in SENT: old.unlink()
 if apk.exists():

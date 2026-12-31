@@ -1,13 +1,15 @@
 {
- "code": 12,
- "name": "0.9.3",
- "apk": "BRC-0.9.3.apk",
- "size": 34557395,
- "sha256": "c65ea87f2456d37a8be9e9262ec95f72b0d7cf7740498486d3d747bff7ac2cc6",
+ "code": 19,
+ "name": "0.9.9",
+ "apk": "BRC-0.9.9.apk",
+ "size": 34602611,
+ "sha256": "463ae4f282af90d0aae735e659b9ba321872f0f4eaa887009ccfef18a8a6ef21",
  "news": [
-  "New versions now show up here, inside BRC",
-  "Your intercom: what the buttons do on BluArmor, Cardo, Sena, EJEAS, Lexin and Edyell",
-  "Music first keeps your music in full quality while you hear the group",
-  "Sound comes back to your helmet after its play and pause button"
+  "A new logo: the leaning B",
+  "Which way did they go? BRC tells you when you missed the turning your group took",
+  "Ready to go? A head count before you leave a stop, and a warning if somebody is left behind",
+  "BRC says it when a rider falls far behind, measured by road",
+  "Hear again: the last words of your group once more, by tap or by voice",
+  "Your own avatar, a choice of voices for BRC, and a private ride card"
  ]
 }

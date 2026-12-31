@@ -59,6 +59,10 @@ class MainActivity : Activity() {
     private fun has(p: String) = checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED
     private fun mic() = has(Manifest.permission.RECORD_AUDIO)
 
+    /** Android 10 and newer let an app add its own pictures without asking for anything. */
+    private fun savePicture(b: ByteArray): Uri? { if (Build.VERSION.SDK_INT < 29) return null; val v = android.content.ContentValues().apply { put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, "BRC ride ${java.text.SimpleDateFormat("yyyy-MM-dd HH.mm.ss", java.util.Locale.US).format(java.util.Date())}.png"); put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/png"); put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, "Pictures/BRC") }
+        val u = contentResolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v) ?: return null; return try { contentResolver.openOutputStream(u)!!.use { it.write(b) }; u } catch (e: Exception) { contentResolver.delete(u, null, null); null } }
+
     /** Everything the screens may ask of the phone. */
     inner class Api {
         @JavascriptInterface fun ready() = runOnUiThread { val l = ArrayList<String>(); if (!mic()) l += Manifest.permission.RECORD_AUDIO; if (Build.VERSION.SDK_INT >= 31 && !has(Manifest.permission.BLUETOOTH_CONNECT)) l += Manifest.permission.BLUETOOTH_CONNECT; if (Build.VERSION.SDK_INT >= 33 && !has(Manifest.permission.POST_NOTIFICATIONS)) l += Manifest.permission.POST_NOTIFICATIONS; if (mic()) sink(JSONObject().put("e", "perm").put("ok", true)) else requestPermissions(l.toTypedArray(), 1) }
@@ -79,12 +83,18 @@ class MainActivity : Activity() {
         @JavascriptInterface fun mic(b: Boolean) { Ride.mic(b) }
         @JavascriptInterface fun vol(id: String, v: Int) { Ride.vol(id, v) }
         @JavascriptInterface fun hear(b: Boolean) { Ride.hear(b) }
+        @JavascriptInterface fun again(id: String) { Ride.again(id) }
+        @JavascriptInterface fun againStop() { Ride.stopAgain() }
         @JavascriptInterface fun sound(speaker: Boolean, duck: Boolean) { Ride.sound(speaker, duck) }
         /** Music first: the helmet keeps playing music in full quality, and its microphone opens only for talking. */
         @JavascriptInterface fun musicFirst(b: Boolean) { Ride.musicFirst(b) }
         @JavascriptInterface fun talk(b: Boolean) { Ride.talk(b) }
         @JavascriptInterface fun helmetRecord() = Ride.helmetRecord()
         @JavascriptInterface fun speak(t: String, big: Boolean) = Ride.speak(t.take(300), big)
+        /** Which voice BRC speaks with: voices() answers with the five best on this phone. */
+        @JavascriptInterface fun voices() { Ride.speakers() }
+        @JavascriptInterface fun voice(id: String, sample: String) { Ride.speaker(id, sample.take(200)) }
+        @JavascriptInterface fun moreVoices() = runOnUiThread { for (i in listOf(Intent(android.speech.tts.TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA), Intent("com.android.settings.TTS_SETTINGS"))) try { startActivity(i); return@runOnUiThread } catch (_: Exception) {} }
         @JavascriptInterface fun hush() { Ride.hush() }
         @JavascriptInterface fun crash(yes: Boolean, blood: String) { Ride.crash(yes, blood) }
         @JavascriptInterface fun ears(yes: Boolean, words: String) { Ride.ears(yes, words) }
@@ -113,6 +123,11 @@ class MainActivity : Activity() {
         @JavascriptInterface fun appSettings() = runOnUiThread { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) }
         @JavascriptInterface fun awake(b: Boolean) = runOnUiThread { stay = b; lit() }
         @JavascriptInterface fun share(t: String) = runOnUiThread { startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, t), "Invite riders")) }
+        /** The numbers and the road of the last ride, for the ride card. */
+        @JavascriptInterface fun trip() = Ride.trip()
+        /** Puts the ride card into the phone's pictures, and opens the share list when asked. Nothing leaves the phone by itself. */
+        @JavascriptInterface fun picture(b64: String, share: Boolean) { kotlin.concurrent.thread { val u = try { savePicture(android.util.Base64.decode(b64, 0)) } catch (e: Exception) { android.util.Log.w("BRC", "picture $e"); null }
+            runOnUiThread { sink(JSONObject().put("e", "pic").put("ok", u != null)); if (share && u != null) startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM, u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION).also { it.clipData = android.content.ClipData.newRawUri("", u) }, "Share your ride")) } } }
         @JavascriptInterface fun min() = runOnUiThread { moveTaskToBack(true) }
     }
 }

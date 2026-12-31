@@ -48,7 +48,7 @@ function scroll() {
   const h = innerHeight, max = document.documentElement.scrollHeight - h; nav.style.setProperty('--p', max > 0 ? scrollY / max : 0);
   let cur = tones[0]; for (const s of tones) if (s.getBoundingClientRect().top <= 40) cur = s;
   nav.className = cur.classList.contains('ice') ? 'ice' : cur.classList.contains('sig') ? 'sig' : '';
-  const back = { apart: ['top', 'apart', 'shout'], cost: ['cost'], phones: ['answer', 'inside', 'phones', 'map', 'signs'], make: ['make', 'source'], today: ['today', 'never', 'ask'], soon: ['soon'] };
+  const back = { apart: ['top', 'apart', 'shout'], cost: ['cost'], phones: ['answer', 'inside', 'phones', 'map', 'signs'], make: ['make', 'source'], today: ['new', 'today', 'never', 'ask'], soon: ['soon'] };
   for (const a of links) a.classList.toggle('on', cur.id !== 'top' && !!back[a.hash.slice(1)]?.includes(cur.id));
   // the side phones slide out from behind the middle one
   if (!calm) trio.style.setProperty('--out', clamp((h * .98 - trio.getBoundingClientRect().top) / (h * .5)).toFixed(3));
@@ -286,7 +286,7 @@ $('#fcopy').addEventListener('click', e => copyText(e.currentTarget, texts[shown
 { const box = $('#heads'), WHO = ['Sak', 'Yash', 'Summs', 'Arjun'], ok = new Set(['Sak']); const draw = () => { const w = WHO.filter(n => !ok.has(n)); box.innerHTML = WHO.map(n => `<button data-n="${n}" aria-pressed="${ok.has(n)}" ${n === 'Sak' ? 'disabled' : ''}>${ic(ok.has(n) ? 'check_circle' : 'timer')}${n}</button>`).join(''); $('#count').innerHTML = w.length ? `${ok.size} of 4 ready<small>Waiting for ${w.length > 1 ? w.slice(0, -1).join(', ') + ' and ' + w.at(-1) : w[0]}. Tap a name to answer for them.</small>` : 'Everyone is ready<small>Sak asked, and all four phones say so.</small>' };
   box.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const n = b.dataset.n; ok.has(n) ? ok.delete(n) : ok.add(n); draw(); box.querySelector(`[data-n="${n}"]`).focus({ preventScroll: true }); if (ok.size === 4) { Sound.beep(880, 2); setTimeout(() => Sound.say('Everyone is ready.'), 420) } else Sound.beep(760) }); draw() }
 
-// ---------- what's coming: the avatar maker of the next version (avatar.js is the app's own drawing) ----------
+// ---------- the avatar maker (avatar.js is the app's own drawing) ----------
 if (typeof AVA === 'undefined') $('.fit').hidden = true; else {
   const CLOSE = { face: [3.1, 68], hair: [2.7, 66], glasses: [3.1, 68], body: [1, 0], shoulders: [1.8, 150], thighs: [1.75, 318], legs: [1, 0] }, fig = $('#fig'), racks = $('#racks'), tabs = $('.parts7'); // how close, and which height is in the middle
   const RIDERS = ['5332042333', '0104115223', '2246003322', '4305050223', '0403021214', '1121304331'].filter(AVA.read); let me = AVA.read(RIDERS[0]), part = 'body', turn = 0, up = false;
@@ -314,5 +314,5 @@ if (typeof AVA === 'undefined') $('.fit').hidden = true; else {
 
 // ---------- downloads: only offered where the files really are ----------
 const there = (link, gone) => fetch(link.getAttribute('href'), { method: 'HEAD' }).then(r => { if (!r.ok || /html/.test(r.headers.get('content-type') || '')) throw 0 }).catch(() => { link.style.display = 'none'; gone?.() });
-there($('#dlsrc')); there($('#dl'), () => { const n = $('#dlnote'); n.hidden = false; n.textContent = 'This is a preview of the website. Ask the rider who sent it for the app file, BRC-0.9.apk.' });
+there($('#dlsrc')); there($('#dl'), () => { const n = $('#dlnote'); n.hidden = false; n.textContent = 'This is a preview of the website. Ask the rider who sent it for the app file, BRC-0.9.9.apk.' });
 }
