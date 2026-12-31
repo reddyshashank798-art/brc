@@ -195,6 +195,26 @@
   </div>
 </section>
 
+<section id="never" class="dark lift">
+  <div class="wrap">
+    <div class="head"><h2>What riders hate in other apps. And why BRC leaves it out.</h2><p>We went through 257 unhappy reviews of five well-known riding and intercom apps. In the three riding apps, almost half of them talk about money. Here is what riders told them, all packed into one made-up app. You only want to talk to Yash. Tap it away.</p></div>
+    <div class="pest">
+      <div class="phone"><div class="shell"><div class="glass" id="nag"></div></div><p class="src" id="nagn" aria-live="polite">A made-up app. No real one is this bad, we hope.</p></div>
+      <ol id="why">
+        <li><button data-n="0" aria-pressed="false"><b>No account</b></button><p class="said"><b>Riders told other apps:</b> They had to sign up and log in, only to talk to a friend riding next to them.</p><p>You want to talk, not fill in forms. A name you make up is enough.</p></li>
+        <li><button data-n="1" aria-pressed="false"><b>No subscription, no trial, no card number</b></button><p class="said"><b>Riders told other apps:</b> A card number before the first ride, and cancelled plans that kept charging.</p><p>A crash check should not depend on who paid this month. All of BRC is free, for everyone.</p></li>
+        <li><button data-n="2" aria-pressed="false"><b>No adverts, no begging for stars</b></button><p class="said"><b>Riders told other apps:</b> A “rate us” box within an hour of installing, and an upgrade message on top of the map.</p><p>Nothing on a rider’s screen should fight for attention.</p></li>
+        <li><button data-n="3" aria-pressed="false"><b>No following you around</b></button><p class="said"><b>Riders told other apps:</b> The app wanted to know where they are day and night, not only on a ride.</p><p>BRC uses your location only during a ride, and only your group gets it. You can also ride without it.</p></li>
+        <li><button data-n="4" aria-pressed="false"><b>No public rides</b></button><p class="said"><b>Riders told other apps:</b> Their rides were shown to strangers, with the exact start and end. Nobody had told them.</p><p>Where a ride starts is often where you live. BRC posts nothing, anywhere.</p></li>
+        <li><button data-n="5" aria-pressed="false"><b>No “tap here to reconnect”</b></button><p class="said"><b>Riders told other apps:</b> After every gap in the signal they had to take out the phone and press a button.</p><p>You’re wearing gloves. When the signal comes back, BRC connects again by itself.</p></li>
+        <li><button data-n="6" aria-pressed="false"><b>No ruined music</b></button><p class="said"><b>Riders told other apps:</b> Music sounded like an old radio as soon as the group talk was on.</p><p>Talking doesn’t lower your music, unless you want that. With “Music first” it stays in full quality until you talk yourself.</p></li>
+        <li><button data-n="7" aria-pressed="false"><b>No top speed, no ranking</b></button><p class="said"><b>Our own rule.</b> Nobody asked us for this one.</p><p>A ride is not a race. BRC shows nobody how fast you went, and it never will.</p></li>
+      </ol>
+    </div>
+    <p class="src">Public Google Play reviews with one to three stars, written since 2025 and collected on 31 December 2026, in our own words. We found the 72 of 151 that mention money by searching for words such as “subscription”, “paid” and “trial”. We don’t name the apps: some of this may have changed since. BRC has weak spots too, and they are listed <a href="#today">right above</a>.</p>
+  </div>
+</section>
+
 <section id="ask" class="dark">
   <div class="wrap split">
     <h2>Questions riders ask</h2>
@@ -228,7 +248,25 @@
 
 <section id="soon" class="dark">
   <div class="wrap">
-    <div class="head"><h2>What’s coming next.</h2><p>None of this is in version 0.9.3 yet. It will be added to the app in later versions, each part when it works well. You can try the first two here.</p></div>
+    <div class="head"><h2>What’s coming next.</h2><p>None of this is in version 0.9.3 yet. It will be added to the app in later versions, each part when it works well. You can try some of it here.</p></div>
+    <div class="miss">
+      <div>
+        <h3>Which way did they go? <span class="mark">Being tested</span></h3>
+        <p>You’re last, and the others are out of sight. BRC remembers the road they took. Miss their turning, and it tells you soon after, instead of ten kilometres later. You can also ask before you get there.</p>
+        <label for="past"><span>Ride as Summs</span><output id="pasto"></output><input id="past" type="range" min="0" max="100" value="22"></label>
+        <button class="btn line" id="askway"><span class="i">mic</span>“Hey buddy, which way?”</button>
+        <p class="src">On thousands of made-up rides in a computer, it usually spoke 130 to 300 metres after the turning, later on fast roads. Not tried on a real road yet.</p>
+      </div>
+      <figure><svg id="fork" viewBox="0 0 640 560" role="img" aria-label="A road with a turning. Sak and Yash went left. Summs is behind them"></svg><div id="wayout" aria-live="polite"></div></figure>
+    </div>
+    <div class="speak">
+      <div><h3>Ready to go? <span class="mark">Being tested</span></h3><p>Before you leave a stop, one rider asks. The others answer with a tap, by voice, or by simply riding off. And if somebody is still at the fuel pump when the group has left, BRC tells everyone.</p></div>
+      <div><div class="moves" id="heads" role="group" aria-label="Who is ready"></div><p id="count" aria-live="polite"></p></div>
+    </div>
+    <div class="speak keep">
+      <div><h3>Your ride as a picture <span class="mark">Being tested</span></h3><p>When the ride is over, your phone draws this card. It’s yours: BRC uploads it nowhere, and you decide who gets it.</p><p>The first and last 500 metres of the road are left out, so nobody sees where you live. There is no top speed on it, on purpose.</p></div>
+      <figure><img src="img/ride-card.jpg" width="1080" height="1350" loading="lazy" alt="A ride card: Sunday ride, 29.6 km, 1 hour 26 minutes riding, 2 stops, 3 riders, with the road drawn as a line of blue light"><figcaption class="src">Drawn by the app’s own code, with a made-up ride and sample riders.</figcaption></figure>
+    </div>
     <div class="fit">
       <div class="stand"><div id="fig"></div></div>
       <div class="closet">
@@ -244,6 +282,8 @@
       <div><div class="moves" id="voices" role="group" aria-label="Hear a voice"></div><p class="src" id="vnote"></p></div>
     </div>
     <ul class="later">
+      <li><h3>“Say again” <span class="mark">Being tested</span></h3><p>Wind in your ear? One tap, or “Hey buddy, say again”, plays the last words of your group once more. Your phone keeps them for two minutes, only in its memory.</p></li>
+      <li><h3>Somebody is far behind <span class="mark">Being tested</span></h3><p>BRC notices by itself when a rider loses the group, and says how far by road. On a hill road that is much further than it looks on a map.</p></li>
       <li><h3>BRC on the car’s own screen <span class="mark plan">Planned</span></h3><p>Someone who follows in a car can already join, as a phone call. Later, the map and the signs should show on the car’s display too. Google only allows that for apps from its Play Store, so BRC has to get in there first.</p></li>
       <li><h3>Road tests <span class="mark plan">Planned</span></h3><p>Real rides, with real intercoms and real wind. What we learn there decides what we fix first.</p></li>
       <li><h3>The finished version <span class="mark plan">Planned</span></h3><p>When the road tests go well, BRC stops being a test version. It stays free, and the code stays open.</p></li>
@@ -252,7 +292,7 @@
 </section>
 </main>
 
-<footer class="dark"><div class="wrap"><svg viewBox="80 60 352 396" aria-hidden="true"><use href="#crest"/></svg><p><b>BRC: Bike Radio Channel</b><br>Free and open source, under the MIT licence.</p><nav aria-label="Footer"><a href="#source">Source code</a><a href="https://github.com/reddyshashank798-art/brc" rel="noopener">GitHub</a><a href="#today">What works</a><a href="#ask">Questions</a><a href="#soon">What’s coming</a><a href="#top">Back to the top</a></nav></div></footer>
+<footer class="dark"><div class="wrap"><svg viewBox="80 60 352 396" aria-hidden="true"><use href="#crest"/></svg><p><b>BRC: Bike Radio Channel</b><br>Free and open source, under the MIT licence.</p><nav aria-label="Footer"><a href="#source">Source code</a><a href="https://github.com/reddyshashank798-art/brc" rel="noopener">GitHub</a><a href="#today">What works</a><a href="#never">What we leave out</a><a href="#ask">Questions</a><a href="#soon">What’s coming</a><a href="#top">Back to the top</a></nav></div></footer>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><g id="crest">
 <path fill="currentColor" fill-rule="evenodd" d="M256 76L416 112V262C416 344 346 404 256 440C166 404 96 344 96 262V112ZM256 98L396 129V262C396 332 334 384 256 417C178 384 116 332 116 262V129Z"/><path fill="var(--sig)" d="M132.500 255H379.500V263H132.500Z"/><path fill="currentColor" fill-rule="evenodd" d="M242 286H270L300 374L256 397L212 374ZM253 302H259L260 324H252ZM251 340H261L262 368H250Z"/>
