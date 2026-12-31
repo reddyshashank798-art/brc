@@ -9,7 +9,7 @@ COMMANDS = {
     'food': ['FOOD BREAK', 'LUNCH BREAK', 'FOOD STOP'], 'chai': ['TEA BREAK', 'CHAI STOP', 'CHAI BREAK', 'TEA STOP'], 'water': ['WATER BREAK', 'DRINK WATER'],
     'photo': ['PHOTO STOP', 'TAKE A PHOTO', 'PHOTO BREAK'], 'tyre': ['TIRE CHECK', 'CHECK THE TIRES'], 'slow': ['SLOW DOWN', 'GO SLOW'], 'hole': ['BAD ROAD', 'POTHOLES'],
     'cow': ['ANIMAL ON THE ROAD', 'ANIMALS AHEAD'], 'jam': ['TRAFFIC AHEAD', 'TRAFFIC JAM'], 'rain': ['RAIN AHEAD', 'IT IS RAINING'], 'slip': ['SLIPPERY ROAD', 'ROAD IS SLIPPERY'],
-    'cam': ['SPEED CAMERA', 'CAMERA AHEAD'], 'cop': ['POLICE AHEAD', 'COPS AHEAD'], 'roll': ['ROLL CALL', 'IS EVERYONE OKAY'], 'wait': ['WAIT FOR ME', 'PLEASE WAIT'],
+    'cam': ['SPEED CAMERA', 'CAMERA AHEAD'], 'cop': ['POLICE AHEAD', 'COPS AHEAD'], 'roll': ['ROLL CALL', 'IS EVERYONE OKAY'], 'ready': ['READY TO GO', 'I AM READY', 'EVERYONE READY'], 'way': ['WHICH WAY', 'WHICH WAY DID THEY GO', 'WHERE DID THEY GO', 'WHERE IS THE GROUP'], 'wait': ['WAIT FOR ME', 'PLEASE WAIT'],
     'regroup': ['REGROUP', 'COME TOGETHER'], 'left': ['TURN LEFT'], 'right': ['TURN RIGHT'], 'uturn': ['WRONG WAY', 'TURN BACK'], 'flat': ['PUNCTURE', 'FLAT TIRE'],
     'bike': ['BIKE PROBLEM', 'BREAKDOWN'], 'ill': ['FEELING UNWELL', 'FEELING SICK'], 'mute': ['MUTE ME'], 'unmute': ['UNMUTE ME'],
     'help': ['I NEED HELP', 'MAYDAY MAYDAY', 'MAYDAY', 'HELP ME', 'GET HELP'], 'cancel': ['CANCEL THAT', 'CANCEL MESSAGE'],

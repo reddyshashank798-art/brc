@@ -33,8 +33,12 @@ class Ear(ctx: Context, private val heard: (what: String) -> Unit) {
     /** That was not you: go back to waiting. */
     @Volatile private var drop = false; fun forget() { drop = true }
 
+    /** Many phones and helmets give perfect zeros when nobody speaks. The listener never learned such a silence, and then misses one "Hey buddy" in five
+     *  after it let one go because a friend was talking. So it gets a faint hiss, as from any microphone. Nobody hears it: it goes only to the listener. */
+    private var hiss = 1; private fun hiss(): Float { hiss = hiss xor (hiss shl 13); hiss = hiss xor (hiss ushr 17); hiss = hiss xor (hiss shl 5); return hiss * (.001f / Int.MAX_VALUE) }
+
     /** 16-bit sound from the microphone, any rate. Called often, so it only copies. */
-    fun sound(b: ByteArray, rate: Int, channels: Int) { if (!open) return; pieces++; if (!ready) return; val n = b.size / 2 / channels; val f = FloatArray(n) { val i = it * channels * 2; ((b[i].toInt() and 255) or (b[i + 1].toInt() shl 8)) / 32768f }; if (!q.offer(f to rate)) q.clear() }
+    fun sound(b: ByteArray, rate: Int, channels: Int) { if (!open) return; pieces++; if (!ready) return; val n = b.size / 2 / channels; val f = FloatArray(n) { val i = it * channels * 2; ((b[i].toInt() and 255) or (b[i + 1].toInt() shl 8)) / 32768f + hiss() }; if (!q.offer(f to rate)) q.clear() }
     fun close() { open = false; q.clear() }
 
     /** takes out the deep rumble of wind and engine: two second-order high-pass filters at 220 Hz */

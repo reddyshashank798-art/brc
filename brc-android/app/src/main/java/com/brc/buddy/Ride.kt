@@ -111,7 +111,7 @@ object Ride {
     /** Start (host) or join a ride. crew: riders already let in, when going back to a ride. */
     fun begin(asHost: Boolean, code: String, name: String, info: JSONObject, crew: JSONArray, startedAt: Long) = on {
         if (active) stop(); active = true; host = asHost; this.code = code; this.name = name; meInfo = info; hostId = if (asHost) id else ""; started = startedAt
-        approved.clear(); banned.clear(); pending.clear(); for (i in 0 until crew.length()) approved += crew.getString(i)
+        trip.begin(code); approved.clear(); banned.clear(); pending.clear(); for (i in 0 until crew.length()) approved += crew.getString(i)
         if (BuildConfig.ONLINE.isNotEmpty()) relays(try { JSONArray(ctx.getSharedPreferences("brc", 0).getString("ice", "[]")) } catch (_: Exception) { JSONArray() }); voice(); open(); ctx.startForegroundService(Intent(ctx, RideService::class.java)); h.removeCallbacks(loop); h.post(loop); locate()
     }
     private fun open() {
@@ -165,6 +165,7 @@ object Ride {
     internal var deaf = false; internal fun hears(b: ByteArray, rate: Int) { deaf = true; ear?.sound(b, rate, 1) }
     private fun command(w: String) {
         val now = SystemClock.elapsedRealtime(); val friend = peers.values.any { it.up && it.vol > 0 && now - it.talkAt < 1200 }
+        if (BuildConfig.DEBUG) Log.i("BRC", "ear: $w friend=$friend replay=${replay != null}")
         if (onCall) { ear?.forget(); return }
         when (w) {
             // without a headset, and in a car, the microphone also hears your friends from the speaker
@@ -248,9 +249,23 @@ object Ride {
         // tells Android that this ride now does, or no longer does, use the location
         if (visible) try { ctx.startForegroundService(Intent(ctx, RideService::class.java)) } catch (e: Exception) { Log.w("BRC", "service", e) }
     }
-    /** The metres ridden in this ride, for "far behind" (far.js). In steps of 25, so the wandering place of a standing bike does not count. */
-    private var ridden = 0.0; private var mark: android.location.Location? = null
-    private fun count(l: android.location.Location): Int { val m = mark; if (l.accuracy <= 60 || m == null) { val d = m?.distanceTo(l) ?: 0f; if (m == null || d > 25) { ridden += d; mark = android.location.Location(l) } }; return ridden.toInt() }
+    /** The metres ridden in this ride, for "far behind" (far.js). In steps of 25, so the wandering place of a standing bike does not count.
+     *  More than 300 metres faster than 360 km/h is no ride: the GPS was wrong for a moment, or the phone began with an old place.
+     *  Such a place is only believed when the next one is near it too. */
+    private var ridden = 0.0; private var mark: android.location.Location? = null; private var markAt = 0L; private var odd: android.location.Location? = null; private var oddAt = 0L; private var leapt = 0
+    private fun far(a: android.location.Location, l: android.location.Location, ms: Long) = a.distanceTo(l).let { it > 300 && it / maxOf(1L, ms) > .1 }
+    private fun count(l: android.location.Location): Int {
+        val m = mark; val t = SystemClock.elapsedRealtime(); leapt = 0; if (m != null && l.accuracy > 60) return ridden.toInt()
+        val d = m?.distanceTo(l) ?: 0f; if (m != null && d <= 25) { odd = null; return ridden.toInt() }
+        if (m != null && far(m, l, t - markAt)) {
+            val o = odd; if (o == null || far(o, l, t - oddAt)) { odd = android.location.Location(l); oddAt = t; leapt = 1; return ridden.toInt() }
+            ridden += o.distanceTo(l); leapt = 2
+        } else ridden += d
+        odd = null; mark = android.location.Location(l); markAt = t; return ridden.toInt()
+    }
+    // for the ride card
+    private val trip = Trip()
+    fun trip(): String { var s = "{}"; val l = java.util.concurrent.CountDownLatch(1); on { s = trip.json().toString(); l.countDown() }; l.await(2, java.util.concurrent.TimeUnit.SECONDS); return s }
     /** Only the test copies set this, so that several copies on one phone can be in different places. */
     @Volatile var pretend = false
     internal fun fix(l: android.location.Location) {
@@ -258,14 +273,14 @@ object Ride {
         if (l.hasSpeed()) { feel?.speed(l.speed); if (left >= 0 && !trial) { rolling = if (l.speed > 4.2f) rolling + 1 else 0; if (rolling >= 2) { calm("riding"); speak("You are riding on. No alert was sent.") } } }
         val now = SystemClock.elapsedRealtime(); val old = spot; val moving = l.hasBearing() && l.speed > 1.5f
         val o = JSONObject().put("k", "pos").put("soft", true).put("la", Math.round(l.latitude * 1e5) / 1e5).put("lo", Math.round(l.longitude * 1e5) / 1e5).put("ac", l.accuracy.toInt()).put("sp", Math.round(l.speed * 10) / 10.0).put("br", if (moving) l.bearing.toInt() else -1).put("od", count(l)).put("at", System.currentTimeMillis())
-        spot = o; emit("here") { put("o", o) }
+        spot = o; emit("here") { put("o", o) }; trip.add(l, ridden.toInt(), now, leapt)
         cams.fix(l.latitude, l.longitude, l.speed.toDouble(), if (moving) l.bearing.toDouble() else -1.0, l.accuracy.toDouble()).forEach { near(it) }
         val step = FloatArray(1); if (old != null) android.location.Location.distanceBetween(old.getDouble("la"), old.getDouble("lo"), l.latitude, l.longitude, step)
         if (now - spotAt >= (if (old == null || step[0] > 4 || moving) 2500 else 10_000)) { spotAt = now; raw(null, JSONObject(o.toString()).put("i", rnd(8))) }
     }
     fun leave() = on { if (active) { raw(null, JSONObject().put("k", "bye")); h.postDelayed({ if (active) stop() }, 250) } }
     private fun stop() {
-        active = false; noAgain(); again.forget(); signAt = 0; ridden = 0.0; mark = null; hangLine(); where?.stop(); where = null; feel?.stop(); feel = null; ear?.close(); ear = null; if (left >= 0) calm("ok"); myMay = ""; spot = null; spots.clear(); cams.parked(); h.removeCallbacks(loop); link?.close(true, peers.values.none { it.up }); link = null; finder?.stop(); peers.values.forEach { shut(it) }; peers.clear(); seen.clear(); started = 0; onCall = false
+        active = false; noAgain(); again.forget(); signAt = 0; trip.pause(); ridden = 0.0; mark = null; odd = null; hangLine(); where?.stop(); where = null; feel?.stop(); feel = null; ear?.close(); ear = null; if (left >= 0) calm("ok"); myMay = ""; spot = null; spots.clear(); cams.parked(); h.removeCallbacks(loop); link?.close(true, peers.values.none { it.up }); link = null; finder?.stop(); peers.values.forEach { shut(it) }; peers.clear(); seen.clear(); started = 0; onCall = false
         mine?.dispose(); mine = null; src?.dispose(); src = null; fac?.dispose(); fac = null; adm?.release(); adm = null; quietAudio()
         ctx.stopService(Intent(ctx, RideService::class.java))
     }
@@ -393,7 +408,7 @@ object Ride {
             // both phones are in the ride but never got a line: their mobile networks do not let them talk directly
             if (!x.ever && !x.told && BuildConfig.ONLINE.isNotEmpty() && x.tries >= (if (x.offerer) 6 else 3)) { x.told = true; emit("blocked") { put("id", x.id) } } }
     }
-    private val loop = object : Runnable { override fun run() { if (!active) return; try { beat++; if (car && line == null && beat % 4 == 0) drive(); if (beat % 2 == 0) { peers.values.toList().forEach { check(it) }; call(); keep() }; levels(); if (beat % 240 == 5) raw(null, JSONObject().put("k", "bat").put("i", rnd(8)).put("soft", true).put("v", battery())) } catch (e: Exception) { Log.e("BRC", "loop", e) }; h.postDelayed(this, 500) } }
+    private val loop = object : Runnable { override fun run() { if (!active) return; try { beat++; if (car && line == null && beat % 4 == 0) drive(); if (beat % 2 == 0) { peers.values.toList().forEach { check(it) }; call(); keep() }; levels(); if (started > 0 && beat % 40 == 3) trip.power(battery(), ctx.getSystemService(BatteryManager::class.java).isCharging); if (beat % 240 == 5) raw(null, JSONObject().put("k", "bat").put("i", rnd(8)).put("soft", true).put("v", battery())) } catch (e: Exception) { Log.e("BRC", "loop", e) }; h.postDelayed(this, 500) } }
     private fun levels() {
         val now = SystemClock.elapsedRealtime(); peers.values.forEach { x -> if (x.up) x.pc?.getStats { r -> on { for (s in r.statsMap.values) if (s.type == "candidate-pair" && s.members["nominated"] == true && s.members["state"] == "succeeded") x.way = listOf("localCandidateId", "remoteCandidateId").joinToString("-") { k -> r.statsMap[s.members[k]]?.members?.get("candidateType")?.toString() ?: "?" } else if (s.type == "inbound-rtp" && s.members["kind"] == "audio") { x.level = (s.members["audioLevel"] as? Double) ?: 0.0; x.packets = (s.members["packetsReceived"] as? Number)?.toLong() ?: 0; x.energy = (s.members["totalAudioEnergy"] as? Double) ?: 0.0 } else if (talk == 2 && s.type == "media-source" && ((s.members["audioLevel"] as? Double) ?: 0.0) > .02) voiceAt = SystemClock.elapsedRealtime(); if (x.level > .02) x.talkAt = SystemClock.elapsedRealtime() } } else x.level = 0.0 }
         val t = if (hearAll) peers.values.filter { now - it.talkAt < 900 && it.vol > 0 && it.up }.map { it.id } else emptyList(); emit("talk") { put("ids", JSONArray(t)) }; if (t.isNotEmpty()) { voiceAt = now; groupAt = now }; if (t.isNotEmpty() && duck) talkUntil = maxOf(talkUntil, now + 1800); music(now < talkUntil)

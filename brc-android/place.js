@@ -66,7 +66,7 @@ const kmhOf = v => opt.unit === 'km' ? Math.round(v * 3.6) + ' km/h' : Math.roun
 const night = () => /dusk|night/.test(document.body.dataset.p), sheetUrl = () => 'https://tiles.openfreemap.org/styles/' + (night() ? 'dark' : 'liberty');
 chart = () => {
   if (S.v !== 'ride' || S.view !== 'map') return;
-  const m = $('#map'); if (!$('#gl')) { m.innerHTML = `<div id="gl"></div><div class="tower" aria-label="Riders"></div><div id="mno"></div><p id="osm">OpenFreeMap © OpenMapTiles<br>Data from OpenStreetMap</p><button id="fm" data-a="wide" aria-label="Bigger map"></button><div id="zm"><button data-a="zoom:1" aria-label="Zoom in">${ic('add')}</button><button data-a="zoom:-1" aria-label="Zoom out">${ic('remove')}</button><button data-a="zoom:0" aria-label="Show the whole group">${ic('groups')}</button></div>`; loadMap() }
+  const m = $('#map'); if (!$('#gl')) { m.innerHTML = `<div id="gl"></div><div class="tower" aria-label="Riders"></div><div id="mno"></div><p id="osm">OpenFreeMap © OpenMapTiles<br>Data from OpenStreetMap</p><button id="fm" data-a="wide" aria-label="Bigger map"></button><div id="zm"><button data-a="zoom:1" aria-label="Zoom in">${ic('add')}</button><button data-a="zoom:-1" aria-label="Zoom out">${ic('remove')}</button><button data-a="zoom:0" aria-label="Show the whole group">${ic('groups')}</button><button data-a="whichWay" aria-label="Which way did they go?">${ic('turn_right')}</button></div>`; loadMap() }
   $('#fm').innerHTML = ic(S.wide ? 'close_fullscreen' : 'open_in_full');
   const l = [...S.crew].sort((a, b) => b.k - a.k), t = l.map(r => `<button data-a="rider:${esc(r.n)}"><i style="background:${r.c}"></i><span>${esc(r.n)}</span><em>${r.off ? 'No signal' : r.p ? ago(r.p.t) || (here ? gapTo(r.p, sideR(r), byRoad(r)) : 'On the map') : 'Location off'}</em></button>`).join('') + (meet ? `<button class="meet" data-a="sheet:meet2">${ic('flag_circle')}<span>Meet</span><em>${here ? gapTo(meet) : 'On the map'}</em></button>` : ''), w = $('.tower'); if (w._h !== t) w.innerHTML = w._h = t;
   const st = JSON.parse(N.where()), no = !opt.loc || !st.allowed ? ['Your group can’t see you', 'Show me', 'placeTog'] : !st.on ? ['Location is switched off on this phone', 'Turn on', 'placeSet'] : !here ? ['Finding where you are…'] : !st.net ? ['No internet, so some of the map is missing'] : null, h = no ? `<span>${no[0]}</span>${no[1] ? `<button data-a="${no[2]}">${no[1]}</button>` : ''}` : '', e = $('#mno'); if (e._h !== h) e.innerHTML = e._h = h;
@@ -110,6 +110,7 @@ function drawPins(first) {
   if (here) { keep.add('_me'); pin('_me', here, `${arrow(here)}<span class="dot2"></span>`, 'mine') }
   for (const r of S.crew) if (r.p) { keep.add(r.id); const old = r.off || Date.now() - r.p.t > SOON; pin(r.id, r.p, `<button data-a="rider:${esc(r.n)}" aria-label="${esc(r.n)}, ${esc(away(r))}">${arrow(r.p)}${ini(r.n, r.c)}<b>${esc(r.n)}<small>${old ? ago(r.p.t) || 'No signal' : here ? gapTo(r.p, sideOf(r)) : ''}</small></b></button>`, (old ? 'old ' : '') + (S.may?.r === r ? 'help' : '')) }
   if (meet) { keep.add('_meet'); pin('_meet', meet, `<button data-a="sheet:meet2" aria-label="Meeting point"><span class="sign crew">${ic('flag')}</span></button>`, 'flag2') }
+  if (turnAt) { keep.add('_turn'); pin('_turn', turnAt, `<span class="sign crew">${ic(WSIGN[turnAt.w] || 'groups')}</span>`, 'flag2 turn1') }
   // saved cameras and cops, only those in view, so the map stays quick
   if (gl.getZoom() > 10) { const b = gl.getBounds(); let n = 0; for (const s of cams) if (b.contains([s.lo, s.la]) && n++ < 40) { keep.add('c' + s.key); pin('c' + s.key, s, `<button data-a="spot:${esc(s.key)}" aria-label="${camSign(s.m)[3]}">${sign(camSign(s.m))}</button>`, 'flag2 cam2') } }
   for (const k in pins) if (!keep.has(k)) { pins[k].m.remove(); delete pins[k] }
@@ -117,7 +118,7 @@ function drawPins(first) {
 }
 let framed = 0;
 function frame1(first) {
-  const p = [here, ...S.crew.map(r => r.p), meet].filter(Boolean); if (!p.length || (!first && Date.now() - framed < 2500)) return; framed = Date.now(); const el = $('#gl'), small = !S.wide, o = { duration: first ? 0 : 900 };
+  const p = [here, ...S.crew.map(r => r.p), meet, turnAt].filter(Boolean); if (!p.length || (!first && Date.now() - framed < 2500)) return; framed = Date.now(); const el = $('#gl'), small = !S.wide, o = { duration: first ? 0 : 900 };
   if (p.length === 1) return void gl.easeTo({ center: [p[0].lo, p[0].la], zoom: Math.max(gl.getZoom(), 15), ...o });
   const b = new maplibregl.LngLatBounds(); p.forEach(q => b.extend([q.lo, q.la])); gl.fitBounds(b, { padding: small ? { top: 128, bottom: 78, left: 64, right: 64 } : { top: 190, bottom: 150, left: 62, right: 84 }, maxZoom: 16.5, ...o })
 }
@@ -143,7 +144,7 @@ const byCam = s => by({ by: s.by || 'You', at: s.at }), leftOf = s => s.m === 'c
 camOn = () => N.camsOn(!!opt.spots, opt.unit !== 'km');
 camSet = () => `<div><h3>Speed cameras</h3><button class="row" role="switch" aria-checked="${!!opt.spots}" data-a="tog:spots"><span class="g"><b>Warn me before saved cameras</b><small>${sharing() ? 'Your group marks one, and BRC remembers it' : 'Needs your location, so switch that on above'}</small></span><span class="sw"></span></button><button class="big plain" data-a="sheet:spots">${ic('speed_camera')}Saved places${cams.length ? ` (${cams.length})` : ''}</button></div>`;
 nextSpot = () => nearCam ? [nearCam.s / 1000, { key: nearCam.key, id: nearCam.m }] : null;
-trip = () => { const e = $('#trip'), x = S.v === 'ride' && nearCam && chip(), h = x ? `<button class="near" data-a="${x[1]}" aria-label="${x[2]}">${x[3]}${x[5]}</button>` : ''; if (e && e._h !== h) e.innerHTML = e._h = h };
+trip = () => { const e = $('#trip'), x = S.v === 'ride' && nearCam && chip(), h = x ? `<button class="near" data-a="${x[1]}" aria-label="${x[2]}">${x[3]}${x[5]}</button>` : S.v === 'ride' && allStill && !rd ? `<button data-a="send:ready">${ic('thumb_up')}Everyone ready?</button>` : ''; if (e && e._h !== h) e.innerHTML = e._h = h };
 E.cam = e => {
   const m = camSign(e.m), d = e.s / 1000, mine = () => $('#card').innerHTML && $('#card').dataset.sp === e.key; if (S.v !== 'ride') return;
   if (e.stage < 0 || e.stage === 3) { if (nearCam?.key === e.key) nearCam = null } else if (!nearCam || nearCam.key === e.key || e.s < nearCam.s) nearCam = e; trip();

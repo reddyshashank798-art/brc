@@ -31,3 +31,7 @@
 .flip{transform:scaleX(-1)}.ride .spots{display:flex}.ride .spots button{flex:1 1 auto;white-space:nowrap;padding-inline:4px;gap:8px}#ag .i{font-size:23px;color:var(--ice)}#ag[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--ice);color:var(--ice)}.once .tag{color:var(--ice)}
 @media(max-width:350px){.ride .spots{gap:6px}.ride .spots button{font-size:13px;gap:5px}.ride .spots .sign{font-size:24px}}
 .gone1 small{color:var(--yel)!important}
+/* the ride card, and what BRC never does */
+#rcard img{display:block;width:100%;clip-path:var(--cut);--k:14px;margin:4px 0 12px}#rcard .two{margin-bottom:8px}
+.never{display:grid;gap:16px;margin:12px 0 16px}.never>div{border-left:3px solid var(--ice);padding-left:14px}.never b{font-size:17px;line-height:1.25}.never p{margin:3px 0 0;color:var(--dim);font-size:15px;line-height:1.35}
+.turn1 .sign{font-size:44px;filter:drop-shadow(0 0 0 #000) drop-shadow(0 0 7px #f7bf16)}

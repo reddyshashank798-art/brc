@@ -86,6 +86,20 @@
 ▁LI S T EN ▁BU D D Y ▁RO LL ▁CALL @roll.1
 ▁HE Y ▁BU D D Y ▁IS ▁EVERY ONE ▁OKAY @roll.2
 ▁LI S T EN ▁BU D D Y ▁IS ▁EVERY ONE ▁OKAY @roll.3
+▁HE Y ▁BU D D Y ▁RE AD Y ▁TO ▁GO @ready.0
+▁LI S T EN ▁BU D D Y ▁RE AD Y ▁TO ▁GO @ready.1
+▁HE Y ▁BU D D Y ▁I ▁A M ▁RE AD Y @ready.2
+▁LI S T EN ▁BU D D Y ▁I ▁A M ▁RE AD Y @ready.3
+▁HE Y ▁BU D D Y ▁EVERY ONE ▁RE AD Y @ready.4
+▁LI S T EN ▁BU D D Y ▁EVERY ONE ▁RE AD Y @ready.5
+▁HE Y ▁BU D D Y ▁WHICH ▁WAY @way.0
+▁LI S T EN ▁BU D D Y ▁WHICH ▁WAY @way.1
+▁HE Y ▁BU D D Y ▁WHICH ▁WAY ▁DID ▁THEY ▁GO @way.2
+▁LI S T EN ▁BU D D Y ▁WHICH ▁WAY ▁DID ▁THEY ▁GO @way.3
+▁HE Y ▁BU D D Y ▁WHERE ▁DID ▁THEY ▁GO @way.4
+▁LI S T EN ▁BU D D Y ▁WHERE ▁DID ▁THEY ▁GO @way.5
+▁HE Y ▁BU D D Y ▁WHERE ▁IS ▁THE ▁G RO U P @way.6
+▁LI S T EN ▁BU D D Y ▁WHERE ▁IS ▁THE ▁G RO U P @way.7
 ▁HE Y ▁BU D D Y ▁WA IT ▁FOR ▁ME @wait.0
 ▁LI S T EN ▁BU D D Y ▁WA IT ▁FOR ▁ME @wait.1
 ▁HE Y ▁BU D D Y ▁P LE AS E ▁WA IT @wait.2
