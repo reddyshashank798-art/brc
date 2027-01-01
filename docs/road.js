@@ -213,8 +213,8 @@ void main(){
     gl = canvas.getContext('webgl', { alpha: false, antialias: false, powerPreference: 'low-power' });
     if (!gl) throw Error('no WebGL');
     program();
-    picture(0, behind('naked', { shell: '#d2d5d1', stripe: '#f1efe6', jacket: '#23302a', paint: '#2f7d62', plate: 'SUMMS' }));
-    picture(1, behind('cruiser', { shell: '#2b2f33', stripe: '#cfd4d7', jacket: '#26231f', paint: '#234a80', plate: 'YASH' }));
+    picture(0, behind('naked', { shell: '#d2d5d1', stripe: '#f1efe6', jacket: '#23302a', paint: '#2f7d62', plate: 'DEV' }));
+    picture(1, behind('cruiser', { shell: '#2b2f33', stripe: '#cfd4d7', jacket: '#26231f', paint: '#234a80', plate: 'ARJUN' }));
     picture(3, behind('superbike', { shell: '#b3262c', stripe: '#f4f1e2', jacket: '#25292d', paint: '#a5212a', plate: 'SAK' }));
     picture(2, lorry);
     canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); canvas.classList.add('flat') });

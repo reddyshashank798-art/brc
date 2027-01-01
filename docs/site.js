@@ -174,7 +174,7 @@ parts.addEventListener('click', e => { const b = e.target.closest('button'); if 
 let spin = -38, held = null; xray.addEventListener('pointerdown', e => { held = [e.clientX, spin]; xray.setPointerCapture(e.pointerId) }); xray.addEventListener('pointermove', e => { if (held) stack.style.setProperty('--rz', (spin = held[1] + (held[0] - e.clientX) * .35) + 'deg') }); for (const x of ['pointerup', 'pointercancel']) xray.addEventListener(x, () => held = null);
 
 // ---------- beams of light between the phones ----------
-const beams = $('#beams'), PAIRS = [['yash', 'sak'], ['sak', 'summs'], ['yash', 'summs']];
+const beams = $('#beams'), PAIRS = [['arjun', 'sak'], ['sak', 'dev'], ['arjun', 'dev']];
 beams.innerHTML = PAIRS.map(p => `<path data-b="${p.join()}"/>`).join('');
 const draw = () => { const s = $('.stage').getBoundingClientRect(), at = who => { const b = $(`.phone[data-who=${who}] .shell`).getBoundingClientRect(); return [b.left + b.width / 2 - s.left, b.top - s.top + 2] }; PAIRS.forEach((p, i) => { const [a, b] = p.map(at); beams.children[i].setAttribute('d', `M${a}Q${(a[0] + b[0]) / 2} ${Math.min(a[1], b[1]) - (i === 2 ? 150 : 64)} ${b}`) }) };
 new ResizeObserver(draw).observe($('.stage')); addEventListener('scroll', () => beams.getBoundingClientRect().top < innerHeight && draw(), { passive: true });
@@ -182,29 +182,29 @@ phones.onPass((from, to) => {
   const i = PAIRS.findIndex(p => p.includes(from) && p.includes(to)), l = beams.children[i]; if (!l || calm || !l.getAttribute('d')) return; const go = l.cloneNode(), n = l.getTotalLength(), back = PAIRS[i][0] !== from; go.setAttribute('class', 'go'); beams.append(go); go.style.strokeDasharray = `${n * .22} ${n * 2}`;
   go.animate([{ strokeDashoffset: back ? -n : n * .22 }, { strokeDashoffset: back ? n * .22 : -n }], { duration: 650, easing: 'ease-in-out' }).onfinish = () => go.remove();
 });
-const broken = off => PAIRS.forEach((p, i) => beams.children[i].classList.toggle('cut0', off && p.includes('summs')));
+const broken = off => PAIRS.forEach((p, i) => beams.children[i].classList.toggle('cut0', off && p.includes('dev')));
 
 // ---------- three phones ----------
 const say = t => $('#now').textContent = t; let busy = 0;
 const CAR = '<span class="i"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="currentColor" style="display:block"><path d="M18.92 6C18.7 5.4 18.2 5 17.500 5h-11c-.7 0-1.200.4-1.420 1L3 12v8c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1h12v1c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-8zM6.500 16a1.500 1.500 0 1 1 0-3 1.500 1.500 0 0 1 0 3zm11 0a1.500 1.500 0 1 1 0-3 1.500 1.500 0 0 1 0 3zM5 11l1.500-4.500h11L19 11z"/></svg></span>';
 const MOVES = [
-  ['mic', 'Yash talks', () => { phones.talk('yash', 4000); say('Yash is talking. Watch the bars next to his name on the other two phones.') }],
-  ['local_gas_station', 'Summs needs fuel', () => { phones.send('summs', 'fuel'); say('Summs tapped Fuel break. Sak and Yash can answer OK or Can’t stop, and Summs sees who said what.') }],
+  ['mic', 'Arjun talks', () => { phones.talk('arjun', 4000); say('Arjun is talking. Watch the bars next to his name on the other two phones.') }],
+  ['local_gas_station', 'Dev needs fuel', () => { phones.send('dev', 'fuel'); say('Dev tapped Fuel break. Sak and Arjun can answer OK or Can’t stop, and Dev sees who said what.') }],
   ['headset_mic', 'Sak says “Hey buddy, water break”', () => { phones.hey('sak', 'water'); say('Sak’s hands stay on the bars. The phone listens for “Hey buddy”, then sends the sign to everyone.') }],
-  ['speed_camera', 'Sak nears a saved camera', () => { phones.camera('sak'); say('Yash marked this camera on last week’s ride. Now Sak’s phone counts down the metres, twice out loud.') }],
+  ['speed_camera', 'Sak nears a saved camera', () => { phones.camera('sak'); say('Arjun marked this camera on last week’s ride. Now Sak’s phone counts down the metres, twice out loud.') }],
   ['car', 'Arun joins in a car', () => { phones.join({ id: 'arun', n: 'Arun', c: '#d88a32', y: 'car', up: true }); say('Arun follows in a car. For the car, the ride is a phone call: its own microphone, speakers and buttons.') }],
-  ['local_shipping', 'A truck blocks Summs', () => {
-    if (busy) return; busy = 1; phones.cut('summs', true); broken(true); say('Summs has lost signal. Tap a sign on Sak’s phone now. It waits for Summs.');
-    setTimeout(() => { phones.cut('summs', false); broken(false); busy = 0; say('Summs is back, with every missed message. Nobody touched a phone.') }, 8000);
+  ['local_shipping', 'A truck blocks Dev', () => {
+    if (busy) return; busy = 1; phones.cut('dev', true); broken(true); say('Dev has lost signal. Tap a sign on Sak’s phone now. It waits for Dev.');
+    setTimeout(() => { phones.cut('dev', false); broken(false); busy = 0; say('Dev is back, with every missed message. Nobody touched a phone.') }, 8000);
   }],
-  ['sos', 'Yash calls mayday', () => { phones.mayday('yash'); say('Yash held the red button. Tap “I’m coming” on another phone and Yash sees it.') }, 'may'],
+  ['sos', 'Arjun calls mayday', () => { phones.mayday('arjun'); say('Arjun held the red button. Tap “I’m coming” on another phone and Arjun sees it.') }, 'may'],
   ['restart_alt', 'Start over', () => { phones.again(); say('All three phones are back in the ride.') }]
 ];
 $('.moves').innerHTML = MOVES.map((m, i) => `<button data-i="${i}" class="${m[3] || ''}">${m[0] === 'car' ? CAR : ic(m[0])}${m[1]}</button>`).join('');
 $('.moves').addEventListener('click', e => { const b = e.target.closest('button'); if (b) MOVES[b.dataset.i][2]() });
 // phones start when they are nearly on screen, and rest when they are not
 const near = (el, start, list) => { let up = false; new IntersectionObserver(l => { const v = l.at(-1).isIntersecting; if (v && !up) { up = true; start() } else if (up) phones.rest(list, !v) }, { rootMargin: '700px 0px' }).observe(el) };
-near($('.trio'), phones.trio, ['yash', 'sak', 'summs']);
+near($('.trio'), phones.trio, ['arjun', 'sak', 'dev']);
 
 // ---------- the live map, from night to day ----------
 // the line sits over the slider's handle; a word goes away when its side has no room
@@ -265,7 +265,7 @@ $('#fcopy').addEventListener('click', e => copyText(e.currentTarget, texts[shown
 { const NAG = [['Create your account', 'Sign up to talk to your friends.', 'Sign up', 'Why?', '<u>Email</u><u>Password</u>'], ['Start your free trial', 'We need your card number first. Renews by itself.', 'Add card', 'Not now', '<u>Card number</u>'], ['Enjoying the app?', 'You installed it 40 minutes ago. Give us 5 stars!', 'Rate now', 'Maybe later'], ['Allow location, all the time', 'Also when you are not riding.', 'Always allow', 'Only on rides, please'], ['Your ride is now public', '1,204 people can see it. Start: your home.', 'Great', 'Take it down'], ['Connection lost', 'Take off your gloves and tap to join again.', 'Tap here to reconnect', 'I’m riding'], ['Music quality: low', 'Your group is on the line, so your music now sounds like an old radio.', 'OK', 'Put it back'], ['4th place!', 'Top speed 142 km/h. Ride faster to beat Rohan.', 'Beat him', 'No thanks']];
   const nag = $('#nag'), why = $('#why'), note = $('#nagn'); let n = 0, taps = 0;
   const draw = () => { why.querySelectorAll('li').forEach((l, i) => { l.classList.toggle('on', i === n); l.firstElementChild.setAttribute('aria-pressed', i === n) }); nag.classList.toggle('free', n >= NAG.length);
-    if (n >= NAG.length) { nag.innerHTML = '<svg viewBox="80 60 352 396" aria-hidden="true"><use href="#crest"/></svg><b>Yash is on the line</b><p>That’s all BRC does: type the code, and talk.</p><button data-again>Once more</button>'; note.textContent = `${taps} taps to say hello. With BRC, none of them.`; return }
+    if (n >= NAG.length) { nag.innerHTML = '<svg viewBox="80 60 352 396" aria-hidden="true"><use href="#crest"/></svg><b>Arjun is on the line</b><p>That’s all BRC does: type the code, and talk.</p><button data-again>Once more</button>'; note.textContent = `${taps} taps to say hello. With BRC, none of them.`; return }
     const [t, p, yes, no, form = ''] = NAG[n]; nag.innerHTML = `<header><span>Some Riding App</span><small>9:41</small></header><div class="chat"><i></i><i></i><i></i><i></i></div>${n < NAG.length - 1 ? '<div class="box back" aria-hidden="true"></div>' : ''}<div class="box"><b>${t}</b><p>${p}</p>${form}<button>${yes}</button><button class="no">${no}</button></div>`; note.textContent = `Box ${n + 1} of ${NAG.length}. A made-up app. No real one is this bad, we hope.` };
   nag.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.hasAttribute('data-again')) n = taps = 0; else { n++; taps++ } draw(); nag.querySelector('button')?.focus({ preventScroll: true }) });
   why.addEventListener('click', e => { const b = e.target.closest('button'); if (b) { n = +b.dataset.n; taps = n; draw() } }); draw() }
@@ -274,7 +274,7 @@ $('#fcopy').addEventListener('click', e => copyText(e.currentTarget, texts[shown
 { const svg = $('#fork'), bar = $('#past'), out = $('#wayout'), X = 408, Y = 300, K = .62, SIDE = 'M408 300 C388 292 372 262 330 258 S180 282 -20 214'; // metres to the turning become points on the picture
   svg.innerHTML = `<defs><pattern id="dots" width="28" height="28" patternUnits="userSpaceOnUse"><path d="M28 0H0V28" fill="none" stroke="#fff" stroke-opacity=".045"/></pattern></defs><rect width="640" height="560" fill="#0a1218"/><rect width="640" height="560" fill="url(#dots)"/><g fill="none" stroke-linecap="round"><path d="M408 600 C408 500 408 380 408 300 S420 90 452 -20" stroke="#33434f" stroke-width="34"/><path d="${SIDE}" stroke="#33434f" stroke-width="30"/><path d="M408 600 C408 500 408 380 408 300 S420 90 452 -20" stroke="#0a1218" stroke-width="2" stroke-dasharray="14 14"/><path id="trail" d="${SIDE}" stroke="#f7bf16" stroke-width="7" pathLength="1000"/><path id="came" d="M408 600 V300" stroke="#f7bf16" stroke-width="7"/></g><g id="ys"></g><g id="sk"></g><g id="su"></g><g id="tm" visibility="hidden"><path d="M408 272L436 300L408 328L380 300Z" fill="#f7bf16"/></g>`;
   const side = svg.querySelector('#trail'), len = side.getTotalLength(), dot = (c, n) => `<circle r="19" fill="#fff" stroke="${c}" stroke-width="6"/><text y="7" text-anchor="middle" style="fill:#0a1218;font-size:16px">${n.slice(0, 2)}</text>`, put = (q, p) => svg.querySelector(q).setAttribute('transform', `translate(${p.x} ${p.y})`);
-  svg.querySelector('#ys').innerHTML = dot('#2a5491', 'Yash'); svg.querySelector('#sk').innerHTML = dot('#a0252b', 'Sak'); svg.querySelector('#su').innerHTML = dot('#389575', 'Summs') + '<text x="32" y="7">Summs</text>';
+  svg.querySelector('#ys').innerHTML = dot('#2a5491', 'Arjun'); svg.querySelector('#sk').innerHTML = dot('#a0252b', 'Sak'); svg.querySelector('#su').innerHTML = dot('#389575', 'Dev') + '<text x="32" y="7">Dev</text>';
   const main = m => m <= 0 ? { x: X, y: Y - m * K } : { x: X + 44 * (m * K / 320) ** 1.7, y: Y - m * K }, left1 = m => m <= 0 ? main(m) : side.getPointAtLength(Math.min(len - 30, m * K)); let told = false, talked = false;
   const card = (icon, small, big) => out.innerHTML = `<div>${ic(icon)}<small>${small}</small><b>${big}</b></div>`, at = () => -380 + bar.value * 7.3, d10 = m => Math.max(10, Math.round(m / 10) * 10);
   const draw = () => { const m = at(); fill(bar); put('#su', main(m)); put('#ys', left1(m + 300 + (m > 0 ? -m * .55 : 0))); put('#sk', left1(m + 380 + (m > 0 ? -m * .55 : 0))); $('#pasto').textContent = Math.abs(m) < 12 ? 'at the turning' : `${d10(Math.abs(m))} m ${m < 0 ? 'before' : 'past'} the turning`; svg.querySelector('#tm').setAttribute('visibility', m > 135 ? 'visible' : 'hidden');
@@ -283,7 +283,7 @@ $('#fcopy').addEventListener('click', e => copyText(e.currentTarget, texts[shown
   $('#askway').addEventListener('click', () => { const m = at(), t = m > 135 ? [`${d10(m)} m back`, 'The group turned left', `The group turned left, ${d10(m)} metres behind you.`] : m > -35 ? ['The way your group took', 'Left here', 'The group went left here.'] : ['The way your group took', `Left in ${d10(-m)} m`, `Straight on for ${d10(-m)} metres, then left.`]; card('turn_left', t[0], t[1]); out.dataset.m = m; Sound.beep(880); setTimeout(() => Sound.say(t[2]), 260) }) }
 
 // ---------- what's coming: the head count ----------
-{ const box = $('#heads'), WHO = ['Sak', 'Yash', 'Summs', 'Arjun'], ok = new Set(['Sak']); const draw = () => { const w = WHO.filter(n => !ok.has(n)); box.innerHTML = WHO.map(n => `<button data-n="${n}" aria-pressed="${ok.has(n)}" ${n === 'Sak' ? 'disabled' : ''}>${ic(ok.has(n) ? 'check_circle' : 'timer')}${n}</button>`).join(''); $('#count').innerHTML = w.length ? `${ok.size} of 4 ready<small>Waiting for ${w.length > 1 ? w.slice(0, -1).join(', ') + ' and ' + w.at(-1) : w[0]}. Tap a name to answer for them.</small>` : 'Everyone is ready<small>Sak asked, and all four phones say so.</small>' };
+{ const box = $('#heads'), WHO = ['Sak', 'Arjun', 'Dev', 'Kabir'], ok = new Set(['Sak']); const draw = () => { const w = WHO.filter(n => !ok.has(n)); box.innerHTML = WHO.map(n => `<button data-n="${n}" aria-pressed="${ok.has(n)}" ${n === 'Sak' ? 'disabled' : ''}>${ic(ok.has(n) ? 'check_circle' : 'timer')}${n}</button>`).join(''); $('#count').innerHTML = w.length ? `${ok.size} of 4 ready<small>Waiting for ${w.length > 1 ? w.slice(0, -1).join(', ') + ' and ' + w.at(-1) : w[0]}. Tap a name to answer for them.</small>` : 'Everyone is ready<small>Sak asked, and all four phones say so.</small>' };
   box.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const n = b.dataset.n; ok.has(n) ? ok.delete(n) : ok.add(n); draw(); box.querySelector(`[data-n="${n}"]`).focus({ preventScroll: true }); if (ok.size === 4) { Sound.beep(880, 2); setTimeout(() => Sound.say('Everyone is ready.'), 420) } else Sound.beep(760) }); draw() }
 
 // ---------- the avatar maker (avatar.js is the app's own drawing) ----------
@@ -308,7 +308,7 @@ if (typeof AVA === 'undefined') $('.fit').hidden = true; else {
   const look = () => { let all = []; try { all = speechSynthesis.getVoices().filter(v => !JOKE.test(v.name)) } catch {} const at = (v, c) => v.lang.replace('_', '-').toUpperCase().startsWith('EN-' + c);
     found = KIND.map(([c, kind]) => { const l = all.filter(v => at(v, c)), voice = l.find(v => v.localService) || l[0]; return voice && { kind, voice } }).filter(Boolean).slice(0, 5); show() };
   list.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const i = +b.dataset.i; if (live === i) { live = -1; try { speechSynthesis.cancel() } catch {} return show() }
-    live = i; show(); list.children[i].focus({ preventScroll: true }); Sound.say('Speed camera in 300 metres. Yash is low on fuel.', 1, () => { if (live === i) { live = -1; show() } }, found[i].voice) });
+    live = i; show(); list.children[i].focus({ preventScroll: true }); Sound.say('Speed camera in 300 metres. Arjun is low on fuel.', 1, () => { if (live === i) { live = -1; show() } }, found[i].voice) });
   look(); try { speechSynthesis.addEventListener('voiceschanged', () => { if (live < 0) look() }) } catch {}
 }
 

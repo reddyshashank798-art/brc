@@ -5,8 +5,8 @@
   const who = window.name || 'sak';
   const PEOPLE = {
     sak: { n: 'Sak', c: '#a0252b', t: 'sport', bat: 78 },
-    yash: { n: 'Yash', c: '#2a5491', t: 'cruiser', bat: 82 },
-    summs: { n: 'Summs', c: '#389575', t: 'naked', bat: 64 },
+    arjun: { n: 'Arjun', c: '#2a5491', t: 'cruiser', bat: 82 },
+    dev: { n: 'Dev', c: '#389575', t: 'naked', bat: 64 },
     maker: { n: 'You', c: '#d88a32', t: 'classic', bat: 90 }
   };
   const me = PEOPLE[who] || PEOPLE.sak;
@@ -14,7 +14,7 @@
   const up = (t, d) => parent.postMessage({ brc: 1, who, t, ...d }, '*');
   const ev = o => window.brc?.(o);
   // where each rider is on the road, in metres; they all ride north
-  const LINE = { yash: 320, sak: 0, summs: -180, maker: -420 }, spot = k => ({ k: 'pos', soft: true, la: 13.365 + LINE[k] / 111320, lo: 77.69, ac: 5, sp: 15 + Math.sin(Date.now() / 5000 + LINE[k]), br: 0, at: Date.now() });
+  const LINE = { arjun: 320, sak: 0, dev: -180, maker: -420 }, spot = k => ({ k: 'pos', soft: true, la: 13.365 + LINE[k] / 111320, lo: 77.69, ac: 5, sp: 15 + Math.sin(Date.now() / 5000 + LINE[k]), br: 0, at: Date.now() });
   let talking = [];
 
   // keep each phone's settings to itself, and out of the visitor's browser

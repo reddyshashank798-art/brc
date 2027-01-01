@@ -4,14 +4,14 @@ const Phones = (() => {
   const box = who => document.querySelector(`.phone[data-who=${who}]`);
   const ic = n => `<span class="i" aria-hidden="true">${n}</span>`;
   const ALL = {
-    sak: { n: 'Sak', c: '#a0252b', y: 'sport' }, yash: { n: 'Yash', c: '#2a5491', y: 'cruiser' },
-    summs: { n: 'Summs', c: '#389575', y: 'naked' }, maker: { n: 'You', c: '#d88a32', y: 'classic' }
+    sak: { n: 'Sak', c: '#a0252b', y: 'sport' }, arjun: { n: 'Arjun', c: '#2a5491', y: 'cruiser' },
+    dev: { n: 'Dev', c: '#389575', y: 'naked' }, maker: { n: 'You', c: '#d88a32', y: 'classic' }
   };
-  const TRIO = ['yash', 'sak', 'summs'], RIDES = { sak: 'Superbike', yash: 'Cruiser', summs: 'Naked bike' };
+  const TRIO = ['arjun', 'sak', 'dev'], RIDES = { sak: 'Superbike', arjun: 'Cruiser', dev: 'Naked bike' };
   let state, rides, waiting, ear = '', opened = () => {}, passed = () => {}, chat;
   const fresh = () => {
     state = {}; for (const k in ALL) state[k] = { info: ALL[k], frame: state?.[k]?.frame, mic: true, hears: true, cut: false, talk: false, look: false };
-    rides = [{ code: '4827', name: 'Sunday ride', host: 'sak', start: 1, in: ['sak', 'yash', 'summs'] }]; waiting = [];
+    rides = [{ code: '4827', name: 'Sunday ride', host: 'sak', start: 1, in: ['sak', 'arjun', 'dev'] }]; waiting = [];
   };
   fresh();
 
@@ -93,7 +93,7 @@ const Phones = (() => {
   // now and then somebody chats, until something important happens
   function chatter() {
     clearTimeout(chat); chat = setTimeout(() => {
-      const who = ['yash', 'summs'][Math.random() * 2 | 0]; if (!document.hidden) talk(who, 1500 + Math.random() * 1500); chatter();
+      const who = ['arjun', 'dev'][Math.random() * 2 | 0]; if (!document.hidden) talk(who, 1500 + Math.random() * 1500); chatter();
     }, 4500 + Math.random() * 3500);
   }
   function talk(who, ms) { state[who].talk = true; voices(); setTimeout(() => { state[who].talk = false; voices() }, ms) }
@@ -108,7 +108,7 @@ const Phones = (() => {
     rest(list, v) { for (const k of list) post(k, { sleep: v }) },
     send(who, id) { post(who, { send: id }) }, mayday(who) { post(who, { mayday: 1 }) }, hey(who, id) { post(who, { ev: { e: 'ear', what: 'wake' } }); setTimeout(() => post(who, { ev: { e: 'ear', what: id } }), 1900) }, change(who, c) { post(who, { change: c }) },
     join(p) { for (const k of TRIO) { post(k, { ev: { e: 'join', p } }); post(k, { ev: { e: 'up', id: p.id } }) } },
-    camera(who) { const at = Date.now() - 7 * 864e5, tell = (stage, s) => post(who, { ev: { e: 'cam', key: 'c1', m: 'cam', by: 'Yash', at, stage, s } }); clearInterval(this.camT); let s = 380; tell(1, s); this.camT = setInterval(() => { s -= 30; tell(s <= 0 ? 3 : s <= 200 && s > 170 ? 2 : 0, Math.max(0, s)); if (s <= 0) clearInterval(this.camT) }, 1000) },
+    camera(who) { const at = Date.now() - 7 * 864e5, tell = (stage, s) => post(who, { ev: { e: 'cam', key: 'c1', m: 'cam', by: 'Arjun', at, stage, s } }); clearInterval(this.camT); let s = 380; tell(1, s); this.camT = setInterval(() => { s -= 30; tell(s <= 0 ? 3 : s <= 200 && s > 170 ? 2 : 0, Math.max(0, s)); if (s <= 0) clearInterval(this.camT) }, 1000) },
     talk, cut, rideOf, onOpen(f) { opened = f }, onPass(f) { passed = f }, get state() { return state }
   };
 })();
